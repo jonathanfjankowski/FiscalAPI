@@ -7,26 +7,41 @@ namespace Fiscal.Core.Services;
 /// A API não calcula tributos: confere obrigatoriedade por CST/CSOSN, coerência
 /// isento × valor e aritmética por grupo (tolerância R$ 0,01). Falhas viram 422.
 /// </summary>
-public class ValidadorImpostosV2
+public class ValidadorImpostos
 {
     private const decimal Tolerancia = 0.01m;
 
     private static readonly string[] CstsSuportados = ["00", "10", "20", "40", "41", "51", "60", "70", "90"];
     private static readonly string[] CsosnsSuportados = ["101", "102", "103", "201", "202", "203", "300", "400", "500", "900"];
 
-    public IReadOnlyList<InconsistenciaFiscal> Validar(IReadOnlyList<ItemDto> itens, bool nfce = false)
+    private static readonly DateOnly FimDispensaSimples = new(2027, 2, 28);
+
+    public IReadOnlyList<InconsistenciaFiscal> Validar(
+        IReadOnlyList<ItemDto> itens,
+        bool nfce = false,
+        int? crt = null,
+        DateOnly? dataReferencia = null)
     {
         var erros = new List<InconsistenciaFiscal>();
+        var refData = dataReferencia ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var exigeIbsCbsSimples = crt is 1 or 4 && refData > FimDispensaSimples;
+
         for (var i = 0; i < itens.Count; i++)
         {
-            var v2 = itens[i].ImpostosV2;
-            if (v2 is null)
+            var imp = itens[i].Impostos;
+            if (exigeIbsCbsSimples && imp?.IbsCbs is null)
+            {
+                erros.Add(new InconsistenciaFiscal($"itens[{i}].impostos.ibsCbs",
+                    "A partir de 01/03/2027, Simples Nacional/MEI exige o grupo ibsCbs."));
+            }
+
+            if (imp is null)
                 continue;
 
-            if (v2.Icms is { } icms)
+            if (imp.Icms is { } icms)
                 ValidarIcms(icms, i, itens[i].Codigo, erros);
-            ValidarFederais(v2, i, nfce, erros);
-            ValidarReforma(v2, i, erros);
+            ValidarFederais(imp, i, nfce, erros);
+            ValidarReforma(imp, i, erros);
         }
         return erros;
     }
@@ -40,7 +55,7 @@ public class ValidadorImpostosV2
     public static bool FormulaV2Ativa(TotaisDto totais, IReadOnlyList<ItemDto> itens) =>
         totais.ValorDesconto is not null || totais.ValorFrete is not null ||
         totais.ValorSeguro is not null || totais.OutrasDespesas is not null ||
-        itens.Any(i => i.ValorDesconto is not null || i.ImpostosV2?.Ipi is not null);
+        itens.Any(i => i.ValorDesconto is not null || i.Impostos?.Ipi is not null);
 
     public IReadOnlyList<InconsistenciaFiscal> ValidarTotais(TotaisDto totais, IReadOnlyList<ItemDto> itens)
     {
@@ -51,9 +66,9 @@ public class ValidadorImpostosV2
 
         var brutos = itens.Sum(i => i.ValorTotal);
         var descontos = itens.Sum(i => i.ValorDesconto ?? 0) + (totais.ValorDesconto ?? 0);
-        var st = itens.Sum(i => i.ImpostosV2?.Icms?.St?.ValorSt ?? 0);
-        var fcpSt = itens.Sum(i => i.ImpostosV2?.Icms?.St?.ValorFcpSt ?? 0);
-        var ipi = itens.Sum(i => i.ImpostosV2?.Ipi?.Valor ?? 0);
+        var st = itens.Sum(i => i.Impostos?.Icms?.St?.ValorSt ?? 0);
+        var fcpSt = itens.Sum(i => i.Impostos?.Icms?.St?.ValorFcpSt ?? 0);
+        var ipi = itens.Sum(i => i.Impostos?.Ipi?.Valor ?? 0);
 
         var esperado = brutos - descontos + (totais.ValorFrete ?? 0) + (totais.ValorSeguro ?? 0) +
                        (totais.OutrasDespesas ?? 0) + st + fcpSt + ipi;
@@ -67,11 +82,11 @@ public class ValidadorImpostosV2
         return erros;
     }
 
-    private static void ValidarFederais(ItemImpostosDtoV2 v2, int indice, bool nfce, List<InconsistenciaFiscal> erros)
+    private static void ValidarFederais(ItemImpostosDto v2, int indice, bool nfce, List<InconsistenciaFiscal> erros)
     {
         if (nfce && (v2.Ipi is not null || v2.Pis is not null || v2.Cofins is not null))
         {
-            erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostosV2",
+            erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostos",
                 "NFC-e não admite os grupos IPI/PIS/COFINS."));
             return;
         }
@@ -80,24 +95,24 @@ public class ValidadorImpostosV2
         {
             var cst = ipi.Cst?.Trim();
             if (cst is null)
-                erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostosV2.ipi.cst", "CST do IPI é obrigatório."));
+                erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostos.ipi.cst", "CST do IPI é obrigatório."));
             else if (cst is "00" or "49" or "50" or "99")
             {
                 if (ipi.BaseCalculo is null || ipi.Aliquota is null || ipi.Valor is null)
-                    erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostosV2.ipi.valor",
+                    erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostos.ipi.valor",
                         $"IPI CST {cst} exige baseCalculo, aliquota e valor."));
                 else
-                    Conferir($"itens[{indice}].impostosV2.ipi.valor", ipi.BaseCalculo, ipi.Aliquota, ipi.Valor, erros);
+                    Conferir($"itens[{indice}].impostos.ipi.valor", ipi.BaseCalculo, ipi.Aliquota, ipi.Valor, erros);
             }
             else if (cst is "01" or "02" or "03" or "04" or "05" or "51")
             {
                 if (ipi.Valor is > 0)
-                    erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostosV2.ipi.valor",
+                    erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostos.ipi.valor",
                         $"IPI CST {cst} não tributado — valor não é permitido."));
             }
             else
             {
-                erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostosV2.ipi.cst",
+                erros.Add(new InconsistenciaFiscal($"itens[{indice}].impostos.ipi.cst",
                     $"IPI CST '{cst}' fora do contrato (00, 01–05, 49, 50, 51, 99)."));
             }
         }
@@ -113,7 +128,7 @@ public class ValidadorImpostosV2
         decimal? baseCalculo, decimal? aliquota, decimal? valor,
         List<InconsistenciaFiscal> erros)
     {
-        var campo = $"itens[{indice}].impostosV2.{grupo}";
+        var campo = $"itens[{indice}].impostos.{grupo}";
         cst = cst?.Trim();
         if (cst is null)
         {
@@ -155,7 +170,7 @@ public class ValidadorImpostosV2
 
     private static void ValidarIcms(IcmsDto icms, int indice, string codigo, List<InconsistenciaFiscal> erros)
     {
-        var prefixo = $"itens[{indice}].impostosV2.icms";
+        var prefixo = $"itens[{indice}].impostos.icms";
         string P(string campo) => $"{prefixo}.{campo}";
 
         if (icms.Origem is < 0 or > 8)
@@ -365,11 +380,11 @@ public class ValidadorImpostosV2
             erros.Add(new(campo, $"Base {b:N2} × alíquota {a:N4}% = {b * a / 100m:N2}, recebido {v:N2}."));
         }
     }
-    private static void ValidarReforma(ItemImpostosDtoV2 v2, int indice, List<InconsistenciaFiscal> erros)
+    private static void ValidarReforma(ItemImpostosDto v2, int indice, List<InconsistenciaFiscal> erros)
     {
         if (v2.IbsCbs is { } ibs)
         {
-            var campo = $"itens[{indice}].impostosV2.ibsCbs";
+            var campo = $"itens[{indice}].impostos.ibsCbs";
             if (string.IsNullOrWhiteSpace(ibs.CstIbsCbs) || ibs.CstIbsCbs.Length != 3)
                 erros.Add(new InconsistenciaFiscal($"{campo}.cstIbsCbs", "CST do IBS/CBS deve ter 3 dígitos (tabela SEPEC)."));
             if (string.IsNullOrWhiteSpace(ibs.CClassTrib) || ibs.CClassTrib.Length != 6)
@@ -382,7 +397,7 @@ public class ValidadorImpostosV2
 
         if (v2.Is is { } isDto)
         {
-            var campo = $"itens[{indice}].impostosV2.is";
+            var campo = $"itens[{indice}].impostos.is";
             if (string.IsNullOrWhiteSpace(isDto.CstIs) || isDto.CstIs.Length != 2)
                 erros.Add(new InconsistenciaFiscal($"{campo}.cstIs", "CST do IS deve ter 2 dígitos (tabela SEPEC)."));
             if (string.IsNullOrWhiteSpace(isDto.CClassTribIs) || isDto.CClassTribIs.Length != 6)

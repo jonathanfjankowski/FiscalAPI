@@ -4,6 +4,7 @@ using System.Xml.Linq;
 using Fiscal.Core.Entities;
 using Fiscal.Core.Enums;
 using Fiscal.Core.Exceptions;
+using Fiscal.Core.Services;
 using Fiscal.Core.Interfaces;
 using Unimake.Business.DFe.Servicos;
 using Unimake.Business.DFe.Xml.NFe;
@@ -113,7 +114,7 @@ public class ConsultaDistribuicaoUnimake : IConsultaDistribuicaoDfe
             Versao = "1.01",
             TpAmb = ambiente == Ambiente.Producao ? TipoAmbiente.Producao : TipoAmbiente.Homologacao,
             CUFAutor = cUf,
-            CNPJ = new string(tenant.Cnpj.Where(char.IsDigit).ToArray()),
+            CNPJ = DocumentoFiscalHelper.Normalizar(tenant.Cnpj),
             DistNSU = new DistNSU { UltNSU = ultimoNsu.PadLeft(15, '0') },
         };
 
@@ -184,7 +185,7 @@ public class TransmissorManifestacaoUnimake : ITransmissorManifestacao
             Id = $"ID{tipo.Codigo}{nota.Chave}01",
             COrgao = cOrgao,
             TpAmb = ambiente == Ambiente.Producao ? TipoAmbiente.Producao : TipoAmbiente.Homologacao,
-            CNPJ = new string(tenant.Cnpj.Where(char.IsDigit).ToArray()),
+            CNPJ = DocumentoFiscalHelper.Normalizar(tenant.Cnpj),
             ChNFe = nota.Chave,
             DhEvento = DateTimeOffset.Now,
             TpEvento = (TipoEventoNFe)int.Parse(tipo.Codigo),

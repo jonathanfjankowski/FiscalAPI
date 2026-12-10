@@ -22,12 +22,6 @@ public record EnderecoDto(
     [MaxLength(2)] string? Uf,
     string? NomeMunicipio = null);
 
-public record ImpostoDto(
-    [Required, MaxLength(3)] string Cst,
-    decimal? BaseCalculo,
-    decimal? Aliquota,
-    decimal? Valor);
-
 public record ItemDto(
     [Required, MaxLength(60)] string Codigo,
     [Required, MaxLength(200)] string Descricao,
@@ -36,19 +30,17 @@ public record ItemDto(
     [Range(0.0001, double.MaxValue)] decimal Quantidade,
     [Range(0, double.MaxValue)] decimal ValorUnitario,
     [Range(0, double.MaxValue)] decimal ValorTotal,
-    List<ImpostoDto>? Impostos,
-    ItemImpostosDtoV2? ImpostosV2 = null,
+    ItemImpostosDto? Impostos = null,
     [MaxLength(7)] string? Cest = null,          // v2 F2 — 7 dígitos
     [MaxLength(14)] string? Gtin = null,         // v2 F2 — EAN 8/12/13/14
     [MaxLength(6)] string? Unidade = null,       // v2 F2 — uCom/uTrib, default "UN"
     [Range(0, double.MaxValue)] decimal? ValorDesconto = null,  // v2 F2 — vDesc do item
     List<DiDto>? Dis = null);                    // v2 §7 — grupo DI (importação) do item
 
-// Contrato v2 dos grupos de imposto (evolução aditiva — ver docs/plano-evolucao-contrato-v2.md).
-// Um item usa 'impostos' (legado, ICMS 00/40/41/50) OU 'impostosV2' — nunca os dois.
+// Contrato único dos grupos de imposto (v2).
 // A API não calcula tributos: valores chegam prontos; validamos a aritmética (tolerância R$ 0,01).
 
-public record ItemImpostosDtoV2(
+public record ItemImpostosDto(
     IcmsDto? Icms = null,
     IpiDto? Ipi = null,        // v2 F3 — regime normal
     PisDto? Pis = null,        // v2 F3

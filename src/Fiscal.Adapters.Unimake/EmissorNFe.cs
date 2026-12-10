@@ -5,6 +5,7 @@ using Fiscal.Core.Contracts;
 using Fiscal.Core.Entities;
 using Fiscal.Core.Enums;
 using Fiscal.Core.Exceptions;
+using Fiscal.Core.Services;
 using Fiscal.Core.Interfaces;
 using Microsoft.Extensions.Configuration;
 using Unimake.Business.DFe.Servicos;
@@ -51,10 +52,10 @@ public class EmissorNFe : IEmissorFiscal
         if (string.IsNullOrWhiteSpace(cnpj))
             return null;
         return new MapperEnviNFe.RespTecDados(
-            new string(cnpj.Where(char.IsDigit).ToArray()),
+            DocumentoFiscalHelper.Normalizar(cnpj),
             configuration["Fiscal:RespTec:Contato"] ?? "",
             configuration["Fiscal:RespTec:Email"] ?? "",
-            new string((configuration["Fiscal:RespTec:Fone"] ?? "").Where(char.IsDigit).ToArray()));
+            DocumentoFiscalHelper.ApenasDigitos(configuration["Fiscal:RespTec:Fone"]));
     }
 
     public Task<ResultadoEmissao> EmitirAsync(

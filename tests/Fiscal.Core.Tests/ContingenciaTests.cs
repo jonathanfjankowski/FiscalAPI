@@ -43,7 +43,7 @@ public class ContingenciaTests
         Serie: 1,
         Destinatario: new DestinatarioDto("12345678000199", "Dest Teste", null, null),
         Itens: [new ItemDto("SKU1", "Produto", "12345678", "5102", 1, 10, 10,
-            [new ImpostoDto("00", 10m, 18m, 1.8m)])],
+            new ItemImpostosDto(new IcmsDto(Cst: "00", BaseCalculo: 10m, Aliquota: 18m, Valor: 1.8m)))],
         Totais: new TotaisDto(10, 10),
         Pagamento: [new PagamentoDto("01", 10)],
         NaturezaOperacao: "VENDA");

@@ -60,7 +60,7 @@ public class MapperEnviNFeTests
             new ItemDto(
                 Codigo: "SKU1", Descricao: "Produto Teste", Ncm: "12345678", Cfop: "5102",
                 Quantidade: 2, ValorUnitario: 50, ValorTotal: 100,
-                Impostos: [new ImpostoDto("00", BaseCalculo: 100, Aliquota: 18, Valor: 18)]),
+                Impostos: new ItemImpostosDto(Icms: new IcmsDto(Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18))),
         ],
         Totais: new TotaisDto(ValorProdutos: 100, ValorNota: 100),
         Pagamento: [new PagamentoDto("01", 100)],
@@ -180,15 +180,23 @@ public class MapperEnviNFeTests
     }
 
     [Fact]
-    public void Cst_nao_suportado_falha_com_mensagem_clara()
+    public void Item_sem_impostos_falha_com_mensagem_clara()
     {
-        var req = RequestValida();
-        req.Itens[0].Impostos![0] = new ImpostoDto("10", 100, 18, 18);
+        var req = RequestValida() with
+        {
+            Itens =
+            [
+                new ItemDto(
+                    Codigo: "SKU1", Descricao: "Produto Teste", Ncm: "12345678", Cfop: "5102",
+                    Quantidade: 2, ValorUnitario: 50, ValorTotal: 100,
+                    Impostos: null),
+            ],
+        };
 
         var act = () => MapperEnviNFe.Criar(
             Documento(TipoDocumento.NFE), TenantCompleto(), req, Ambiente.Homologacao);
 
         act.Should().Throw<ErroNaoRecuperavelException>()
-            .WithMessage("*CST '10' não suportado*");
+            .WithMessage("*impostos.icms*");
     }
 }

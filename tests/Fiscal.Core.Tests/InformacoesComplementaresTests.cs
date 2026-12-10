@@ -59,7 +59,7 @@ public class InformacoesComplementaresTests
             new ItemDto(
                 Codigo: "SKU1", Descricao: "Produto Teste", Ncm: "12345678", Cfop: "5102",
                 Quantidade: 2, ValorUnitario: 50, ValorTotal: 100,
-                Impostos: [new ImpostoDto("00", BaseCalculo: 100, Aliquota: 18, Valor: 18)]),
+                Impostos: new ItemImpostosDto(new IcmsDto(Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18))),
         ],
         Totais: new TotaisDto(ValorProdutos: 100, ValorNota: 100),
         Pagamento: [new PagamentoDto("01", 100)],

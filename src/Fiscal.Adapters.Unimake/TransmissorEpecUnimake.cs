@@ -4,6 +4,7 @@ using Fiscal.Core.Contracts;
 using Fiscal.Core.Entities;
 using Fiscal.Core.Enums;
 using Fiscal.Core.Exceptions;
+using Fiscal.Core.Services;
 using Fiscal.Core.Interfaces;
 using Unimake.Business.DFe.Servicos;
 using Unimake.Business.DFe.Xml.NFe;
@@ -60,15 +61,10 @@ public class TransmissorEpecUnimake : ITransmissorEpec
         decimal vIcms = 0, vSt = 0;
         foreach (var item in request.Itens)
         {
-            if (item.ImpostosV2?.Icms is { } icms)
+            if (item.Impostos?.Icms is { } icms)
             {
                 vIcms += icms.Valor ?? 0;
                 vSt += icms.St?.ValorSt ?? 0;
-            }
-            else
-            {
-                foreach (var im in item.Impostos ?? [])
-                    vIcms += im.Valor ?? 0;
             }
         }
 
@@ -87,11 +83,11 @@ public class TransmissorEpecUnimake : ITransmissorEpec
             Dest = new DetEventoEPECDest
             {
                 UF = ufDest,
-                CNPJ = request.Destinatario.CnpjCpf.Length == 14
-                    ? new string(request.Destinatario.CnpjCpf.Where(char.IsDigit).ToArray())
+                CNPJ = DocumentoFiscalHelper.Normalizar(request.Destinatario.CnpjCpf) is { Length: 14 } cnpjDest
+                    ? cnpjDest
                     : null,
-                CPF = request.Destinatario.CnpjCpf.Length == 11
-                    ? new string(request.Destinatario.CnpjCpf.Where(char.IsDigit).ToArray())
+                CPF = DocumentoFiscalHelper.ApenasDigitos(request.Destinatario.CnpjCpf) is { Length: 11 } cpfDest
+                    ? cpfDest
                     : null,
                 IE = request.Destinatario.InscricaoEstadual is { Length: > 0 } ie ? ie : null,
                 VNF = (double)request.Totais.ValorNota,
@@ -105,7 +101,7 @@ public class TransmissorEpecUnimake : ITransmissorEpec
             Id = $"ID{(int)TipoEventoNFe.EPEC}{chave}01",
             COrgao = UFBrasil.SVRS, // EPEC é sempre autorizado pela SVRS
             TpAmb = ambiente == Ambiente.Producao ? TipoAmbiente.Producao : TipoAmbiente.Homologacao,
-            CNPJ = new string(tenant.Cnpj.Where(char.IsDigit).ToArray()),
+            CNPJ = DocumentoFiscalHelper.Normalizar(tenant.Cnpj),
             ChNFe = chave,
             DhEvento = DateTimeOffset.Now,
             TpEvento = TipoEventoNFe.EPEC,

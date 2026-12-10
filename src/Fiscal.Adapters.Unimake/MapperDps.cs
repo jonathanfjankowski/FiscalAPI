@@ -3,6 +3,7 @@ using Fiscal.Core.Contracts;
 using Fiscal.Core.Entities;
 using Fiscal.Core.Enums;
 using Fiscal.Core.Exceptions;
+using Fiscal.Core.Services;
 using Unimake.Business.DFe.Servicos;
 using NACIONAL = Unimake.Business.DFe.Xml.NFSe.NACIONAL;
 
@@ -114,7 +115,12 @@ public static class MapperDps
         };
 
         if (req.IbsCbs is not null)
+        {
+            infDps.IndDest = req.IbsCbs.IndicadorDestinatario is { } indDest
+                ? (IndicadorDestinatarioNFSeRTC)indDest
+                : IndicadorDestinatarioNFSeRTC.ProprioTomadorAdquirente;
             infDps.IBSCBS = MapearIbsCbs(req.IbsCbs);
+        }
 
         if (substituicao is not null)
         {
@@ -171,7 +177,7 @@ public static class MapperDps
 
     private static NACIONAL.Toma MapearToma(NfseTomaDto toma)
     {
-        var documento = new string(toma.CnpjCpf.Where(char.IsDigit).ToArray());
+        var documento = DocumentoFiscalHelper.Normalizar(toma.CnpjCpf);
         var result = new NACIONAL.Toma
         {
             XNome = toma.Nome,
@@ -333,9 +339,6 @@ public static class MapperDps
             CIndOp = dto.CodigoIndicadorOperacao,
             TpOper = dto.TipoOperacaoGov is { } tpOper ? (TpOperacaoGov)tpOper : null,
             TpEnteGov = dto.TipoEnteGovernamental is { } ente ? (TipoEnteGovernamentalNFSeRTC)ente : null,
-            IndDest = dto.IndicadorDestinatario is { } indDest
-                ? (IndicadorDestinatarioNFSeRTC)indDest
-                : IndicadorDestinatarioNFSeRTC.ProprioTomadorAdquirente,
             Valores = new NACIONAL.IBSCBSValores
             {
                 Trib = new NACIONAL.IBSCBSValoresTrib

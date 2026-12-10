@@ -46,7 +46,7 @@ public class MapperEnviNFeV2Tests
     private static ItemDto ItemV2(IcmsDto icms) => new(
         Codigo: "SKU1", Descricao: "Produto Teste", Ncm: "12345678", Cfop: "5102",
         Quantidade: 2, ValorUnitario: 50, ValorTotal: 100,
-        Impostos: null, ImpostosV2: new ItemImpostosDtoV2(icms));
+        Impostos: new ItemImpostosDto(icms));
 
     private static EmissaoRequest Request(ItemDto item) => new(
         Ambiente: "homologacao",
@@ -336,7 +336,7 @@ public class MapperEnviNFeV2Tests
         var item = ItemV2(new IcmsDto(Origem: 0, Cst: "00",
             BaseCalculo: 100, Aliquota: 18, Valor: 18)) with
         {
-            ImpostosV2 = new ItemImpostosDtoV2(
+            Impostos = new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Ipi: new IpiDto(Cst: "00", BaseCalculo: 100, Aliquota: 10, Valor: 10)),
         };
@@ -356,7 +356,7 @@ public class MapperEnviNFeV2Tests
         var item = ItemV2(new IcmsDto(Origem: 0, Cst: "00",
             BaseCalculo: 100, Aliquota: 18, Valor: 18)) with
         {
-            ImpostosV2 = new ItemImpostosDtoV2(
+            Impostos = new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Pis: new PisDto(Cst: "01", BaseCalculo: 100, Aliquota: 1.65m, Valor: 1.65m),
                 Cofins: new CofinsDto(Cst: "01", BaseCalculo: 100, Aliquota: 7.6m, Valor: 7.6m)),
@@ -378,7 +378,7 @@ public class MapperEnviNFeV2Tests
         var item = ItemV2(new IcmsDto(Origem: 0, Cst: "00",
             BaseCalculo: 100, Aliquota: 18, Valor: 18)) with
         {
-            ImpostosV2 = new ItemImpostosDtoV2(
+            Impostos = new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Pis: new PisDto(Cst: "04")),
         };
@@ -438,7 +438,7 @@ public class MapperEnviNFeV2Tests
         var item = ItemV2(new IcmsDto(Origem: 0, Cst: "00",
             BaseCalculo: 100, Aliquota: 18, Valor: 18)) with
         {
-            ImpostosV2 = new ItemImpostosDtoV2(
+            Impostos = new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 IbsCbs: new IbsCbsDto(
                     CstIbsCbs: "101", CClassTrib: "000001", BaseCalculo: 100,
@@ -474,7 +474,7 @@ public class MapperEnviNFeV2Tests
         var item = ItemV2(new IcmsDto(Origem: 0, Cst: "00",
             BaseCalculo: 100, Aliquota: 18, Valor: 18)) with
         {
-            ImpostosV2 = new ItemImpostosDtoV2(
+            Impostos = new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 IbsCbs: new IbsCbsDto(CstIbsCbs: "101", CClassTrib: "", BaseCalculo: 100)),
         };

@@ -105,7 +105,7 @@ else
 
 // --- Validador de consistência (puro, sem deps externas) ---
 builder.Services.AddSingleton<ValidadorConsistenciaFiscal>();
-builder.Services.AddSingleton<ValidadorImpostosV2>();
+builder.Services.AddSingleton<ValidadorImpostos>();
 builder.Services.AddSingleton<ValidadorNfseDps>();
 
 // --- PDF (DANFE/DANFCe via QuestPDF) ---

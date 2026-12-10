@@ -338,5 +338,5 @@ public class AdminTenantsController : ControllerBase
     }
 
     private static string SomenteDigitos(string? valor) =>
-        new string((valor ?? "").Where(char.IsDigit).ToArray());
+        Fiscal.Core.Services.DocumentoFiscalHelper.Normalizar(valor);
 }

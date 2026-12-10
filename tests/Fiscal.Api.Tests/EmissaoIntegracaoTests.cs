@@ -702,9 +702,9 @@ public class EmissaoIntegracaoTests : IClassFixture<EmissaoIntegracaoTests.Facto
                     {
                         codigo = "SKU1", descricao = "Produto Teste", ncm = "12345678", cfop = "5102",
                         quantidade = 2, valorUnitario = 50, valorTotal = 100,
-                        impostos = new[]
+                        impostos = new
                         {
-                            new { cst = "01", baseCalculo = 100, aliquota = 1.65, valor = 1.65 }
+                            icms = new { origem = 0, cst = "00", baseCalculo = 100, aliquota = 18, valor = 18 }
                         }
                     }
                 },

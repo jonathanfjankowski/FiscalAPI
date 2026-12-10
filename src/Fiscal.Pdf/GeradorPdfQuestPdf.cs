@@ -710,8 +710,8 @@ public class GeradorPdfQuestPdf : IGeradorPdf
 
     private static IEnumerable<string> ValoresItem(int numero, ItemDto item)
     {
-        var icms = item.ImpostosV2?.Icms;
-        var cst = icms?.Cst ?? icms?.Csosn ?? item.Impostos?.FirstOrDefault()?.Cst ?? "-";
+        var icms = item.Impostos?.Icms;
+        var cst = icms?.Cst ?? icms?.Csosn ?? "-";
         yield return numero.ToString();
         yield return item.Codigo;
         yield return item.Descricao;
@@ -722,29 +722,27 @@ public class GeradorPdfQuestPdf : IGeradorPdf
         yield return item.Quantidade.ToString("N3");
         yield return item.ValorUnitario.ToString("N2");
         yield return item.ValorTotal.ToString("N2");
-        yield return (icms?.BaseCalculo ?? item.Impostos?.FirstOrDefault()?.BaseCalculo ?? 0).ToString("N2");
-        yield return (icms?.Valor ?? item.Impostos?.FirstOrDefault()?.Valor ?? 0).ToString("N2");
+        yield return (icms?.BaseCalculo ?? 0).ToString("N2");
+        yield return (icms?.Valor ?? 0).ToString("N2");
     }
 
     private static decimal SomaBaseIcms(EmissaoRequest? req) =>
-        req?.Itens.SelectMany(i => i.Impostos ?? []).Sum(im => im.BaseCalculo ?? 0)
-            ?? req?.Itens.Sum(i => i.ImpostosV2?.Icms?.BaseCalculo ?? 0) ?? 0;
+        req?.Itens.Sum(i => i.Impostos?.Icms?.BaseCalculo ?? 0) ?? 0;
 
     private static decimal SomaBcSt(EmissaoRequest? req) =>
-        req?.Itens.Sum(i => i.ImpostosV2?.Icms?.St?.BaseCalculoSt ?? 0) ?? 0;
+        req?.Itens.Sum(i => i.Impostos?.Icms?.St?.BaseCalculoSt ?? 0) ?? 0;
 
     private static decimal SomaSt(EmissaoRequest? req) =>
-        req?.Itens.Sum(i => i.ImpostosV2?.Icms?.St?.ValorSt ?? 0) ?? 0;
+        req?.Itens.Sum(i => i.Impostos?.Icms?.St?.ValorSt ?? 0) ?? 0;
 
     private static decimal SomaIpi(EmissaoRequest? req) =>
-        req?.Itens.Sum(i => i.ImpostosV2?.Ipi?.Valor ?? 0) ?? 0;
+        req?.Itens.Sum(i => i.Impostos?.Ipi?.Valor ?? 0) ?? 0;
 
     private static decimal SomaIi(EmissaoRequest? req) =>
-        req?.Itens.Sum(i => i.ImpostosV2?.Ii?.ValorIi ?? 0) ?? 0;
+        req?.Itens.Sum(i => i.Impostos?.Ii?.ValorIi ?? 0) ?? 0;
 
     private static decimal SomaIcms(EmissaoRequest? req) =>
-        req?.Itens.SelectMany(i => i.Impostos ?? [])
-            .Where(im => im.Valor is not null).Sum(im => im.Valor!.Value) ?? 0;
+        req?.Itens.Sum(i => i.Impostos?.Icms?.Valor ?? 0) ?? 0;
 
     private static EmissaoRequest? TryDeserialize(string payload)
     {
