@@ -652,6 +652,10 @@ namespace Fiscal.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("regime_tributario");
 
+                    b.Property<short?>("TipoRegimeIbsCbs")
+                        .HasColumnType("smallint")
+                        .HasColumnName("tp_regime_ibscbs");
+
                     b.Property<string>("Uf")
                         .IsRequired()
                         .HasMaxLength(2)

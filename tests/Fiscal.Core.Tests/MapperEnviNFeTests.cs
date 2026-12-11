@@ -108,6 +108,18 @@ public class MapperEnviNFeTests
     }
 
     [Fact]
+    public void Emitente_com_tpRegimeIBSCBS_informa_no_xml()
+    {
+        var tenant = TenantCompleto();
+        tenant.TipoRegimeIbsCbs = 1; // Simples com opção pelo regime regular (NT 2026.005)
+
+        var envi = MapperEnviNFe.Criar(
+            Documento(TipoDocumento.NFE), tenant, RequestValida(), Ambiente.Homologacao);
+
+        envi.GerarXML().OuterXml.Should().Contain("<tpRegimeIBSCBS>1</tpRegimeIBSCBS>");
+    }
+
+    [Fact]
     public void NFe_gera_xml_com_chave_de_44_digitos_calculada_pela_unimake()
     {
         var envi = MapperEnviNFe.Criar(

@@ -154,6 +154,8 @@ public static partial class MapperEnviNFe
             4 => CRT.SimplesNacionalMEI,
             _ => CRT.RegimeNormal,
         },
+        // NT 2026.005: regime de apuração do IBS/CBS declarado pelo emitente.
+        TpRegimeIBSCBS = tenant.TipoRegimeIbsCbs is { } tp ? (TipoRegimeIBSCBS)tp : null,
         EnderEmit = new EnderEmit
         {
             XLgr = tenant.Logradouro,
