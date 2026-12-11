@@ -56,7 +56,16 @@ public record IbsCbsDto(
     decimal? BaseCalculo = null,
     decimal? AliquotaIbsEstadual = null, decimal? ValorIbsEstadual = null,
     decimal? AliquotaIbsMunicipal = null, decimal? ValorIbsMunicipal = null,
-    decimal? AliquotaCbs = null, decimal? ValorCbs = null);
+    decimal? AliquotaCbs = null, decimal? ValorCbs = null,
+    GTribRegularDto? GTribRegular = null);
+
+/// <summary>Tributação Regular do IBS/CBS (NT 2025.002): cenário sem o benefício/suspensão.</summary>
+public record GTribRegularDto(
+    [Required, MaxLength(3)] string CstReg,
+    [Required, MaxLength(6)] string CClassTribReg,
+    decimal? PAliqEfetRegIBSUF = null, decimal? VTribRegIBSUF = null,
+    decimal? PAliqEfetRegIBSMun = null, decimal? VTribRegIBSMun = null,
+    decimal? PAliqEfetRegCBS = null, decimal? VTribRegCBS = null);
 
 public record IsDto(
     [Required, MaxLength(2)] string CstIs,           // 2 dígitos (SEPEC)

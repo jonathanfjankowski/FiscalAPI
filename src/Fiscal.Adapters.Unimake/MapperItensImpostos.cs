@@ -292,6 +292,21 @@ public static partial class MapperEnviNFe
         };
         if (dto.BaseCalculo is { } bc) grupo.VBC = (double)bc;
 
+        if (dto.GTribRegular is { } reg)
+        {
+            grupo.GTribRegular = new GTribRegular
+            {
+                CSTReg = reg.CstReg,
+                CClassTribReg = reg.CClassTribReg,
+                PAliqEfetRegIBSUF = (double)(reg.PAliqEfetRegIBSUF ?? 0),
+                VTribRegIBSUF = (double)(reg.VTribRegIBSUF ?? 0),
+                PAliqEfetRegIBSMun = (double)(reg.PAliqEfetRegIBSMun ?? 0),
+                VTribRegIBSMun = (double)(reg.VTribRegIBSMun ?? 0),
+                PAliqEfetRegCBS = (double)(reg.PAliqEfetRegCBS ?? 0),
+                VTribRegCBS = (double)(reg.VTribRegCBS ?? 0),
+            };
+        }
+
         return new IBSCBS
         {
             CST = dto.CstIbsCbs,

@@ -469,6 +469,33 @@ public class MapperEnviNFeV2Tests
     }
 
     [Fact]
+    public void Reforma_mapeia_gTribRegular()
+    {
+        var item = ItemV2(new IcmsDto(Origem: 0, Cst: "00",
+            BaseCalculo: 100, Aliquota: 18, Valor: 18)) with
+        {
+            Impostos = new ItemImpostosDto(
+                Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
+                IbsCbs: new IbsCbsDto(
+                    CstIbsCbs: "400", CClassTrib: "410001", BaseCalculo: 100,
+                    GTribRegular: new GTribRegularDto(
+                        CstReg: "000", CClassTribReg: "000001",
+                        PAliqEfetRegIBSUF: 0.1m, VTribRegIBSUF: 0.1m,
+                        PAliqEfetRegIBSMun: 0m, VTribRegIBSMun: 0m,
+                        PAliqEfetRegCBS: 0.9m, VTribRegCBS: 0.9m))),
+        };
+        var nfe = Mapear(item);
+
+        var regular = nfe.Det.Single().Imposto.IBSCBS!.GIBSCBS!.GTribRegular!;
+        regular.CSTReg.Should().Be("000");
+        regular.CClassTribReg.Should().Be("000001");
+        regular.PAliqEfetRegIBSUF.Should().Be(0.1);
+        regular.VTribRegIBSUF.Should().Be(0.1);
+        regular.PAliqEfetRegCBS.Should().Be(0.9);
+        regular.VTribRegCBS.Should().Be(0.9);
+    }
+
+    [Fact]
     public void Reforma_sem_cclasstrib_falha_alto()
     {
         var item = ItemV2(new IcmsDto(Origem: 0, Cst: "00",
