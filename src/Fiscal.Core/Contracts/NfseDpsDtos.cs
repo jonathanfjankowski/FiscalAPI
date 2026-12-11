@@ -21,7 +21,9 @@ public record NfseDpsRequest(
     [Required] NfseServicoDto Servico,
     [Required] NfseValoresDto Valores,
     NfseIbsCbsDto? IbsCbs,                // bloco RTC (reforma) — layout 1.01
-    string? InformacoesComplementares);
+    string? InformacoesComplementares,
+    // NT 009: regime de apuração do IBS/CBS no Simples (regApTribSN 1–3).
+    int? RegimeApuracaoIbsCbsSn = null);
 
 public record NfseTomaDto(
     [Required, MaxLength(14)] string CnpjCpf,

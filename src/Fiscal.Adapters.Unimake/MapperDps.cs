@@ -108,7 +108,7 @@ public static class MapperDps
             DCompet = ParseDataCompetencia(req.DataCompetencia, doc),
             TpEmit = (TipoEmitenteNFSe)(req.TipoEmissor ?? 1),
             CLocEmi = cLocEmi,
-            Prest = MapearPrest(tenant),
+            Prest = MapearPrest(tenant, req),
             Toma = MapearToma(req.Tomador),
             Serv = MapearServ(req, cLocEmi),
             Valores = MapearValores(req),
@@ -153,7 +153,7 @@ public static class MapperDps
                 ? compet
                 : new DateTimeOffset(doc.CriadoEm.Year, doc.CriadoEm.Month, doc.CriadoEm.Day, 0, 0, 0, TimeSpan.Zero);
 
-    private static NACIONAL.Prest MapearPrest(Tenant tenant) => new()
+    private static NACIONAL.Prest MapearPrest(Tenant tenant, NfseDpsRequest req) => new()
     {
         CNPJ = tenant.Cnpj,
         XNome = tenant.RazaoSocial,
@@ -172,6 +172,11 @@ public static class MapperDps
                 1 or 2 or 4 => OptSimplesNacional.ME_EPP,
                 _ => OptSimplesNacional.NaoOptante,
             },
+            // NT 009: regime de apuração do IBS/CBS do optante ME/EPP
+            // (opSimpNac = 3) que ultrapassou sublimite/limite.
+            RegApTribSN = req.RegimeApuracaoIbsCbsSn is { } reg
+                ? (RegApTribSN)reg
+                : null,
         },
     };
 

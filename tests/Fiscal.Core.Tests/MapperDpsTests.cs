@@ -118,6 +118,14 @@ public class MapperDpsTests
     }
 
     [Fact]
+    public void Regime_de_apuracao_do_ibscbs_do_simples_vai_para_o_prestador()
+    {
+        var dps = Mapear(Request(r => r with { RegimeApuracaoIbsCbsSn = 2 }));
+
+        dps.InfDPS.Prest.RegTrib!.RegApTribSN.Should().Be(RegApTribSN.RegApurTribFedSN_ISSQNforaSN);
+    }
+
+    [Fact]
     public void Prestador_do_simples_nacional_vira_opsimpnac_3()
     {
         var tenant = Tenant();
