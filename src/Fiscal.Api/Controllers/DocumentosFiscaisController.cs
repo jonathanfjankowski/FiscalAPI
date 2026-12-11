@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Fiscal.Api.Authentication;
+using Fiscal.Api.Services;
 using Fiscal.Core;
 using Fiscal.Core.Contracts;
 using Fiscal.Core.Entities;
@@ -29,6 +30,7 @@ public class DocumentosFiscaisController : ControllerBase
     private readonly FiscalDbContext _db;
     private readonly IGeradorPdf _geradorPdf;
     private readonly ILogger<DocumentosFiscaisController> _logger;
+    private readonly ServicoReenvioDocumento _servicoReenvio;
 
     public DocumentosFiscaisController(
         IRepositorioDocumentoFiscal docRepo,
@@ -41,7 +43,8 @@ public class DocumentosFiscaisController : ControllerBase
         ValidadorNfseDps validadorNfseDps,
         FiscalDbContext db,
         IGeradorPdf geradorPdf,
-        ILogger<DocumentosFiscaisController> logger)
+        ILogger<DocumentosFiscaisController> logger,
+        ServicoReenvioDocumento servicoReenvio)
     {
         _docRepo = docRepo;
         _certRepo = certRepo;
@@ -54,6 +57,7 @@ public class DocumentosFiscaisController : ControllerBase
         _db = db;
         _geradorPdf = geradorPdf;
         _logger = logger;
+        _servicoReenvio = servicoReenvio;
     }
 
     [HttpPost("nfe")]
@@ -63,6 +67,54 @@ public class DocumentosFiscaisController : ControllerBase
     [HttpPost("nfce")]
     public Task<IActionResult> EmitirNFCe([FromBody] EmissaoRequest req, CancellationToken ct)
         => EmitirAsync(req, TipoDocumento.NFCE, modelo: 65, ct);
+
+    /// <summary>
+    /// Reenvio de documento REJEITADO/DENEGADO/ERRO_INTERNO com payload
+    /// corrigido: MESMO documento, MESMO número (rejeição não consome
+    /// numeração na SEFAZ). Substitui o PayloadEntrada, reseta motivo/código,
+    /// volta a PENDENTE e reenfileira. Autorizada/cancelada nunca reenviam.
+    /// </summary>
+    [HttpPost("{id:guid}/reenviar")]
+    public async Task<IActionResult> Reenviar(Guid id, [FromBody] EmissaoRequest req, CancellationToken ct)
+    {
+        var tenantId = HttpContext.GetTenantId();
+
+        var doc = await _docRepo.ObterPorIdAsync(id, tenantId, ct);
+        if (doc is null) return NotFound();
+
+        // A regra (status aceitos, validação do payload, ambiente) vive no
+        // serviço compartilhado com o painel — o admin não pode aceitar um
+        // payload que o integrador recusaria.
+        var resultado = await _servicoReenvio.ReenviarAsync(
+            doc, req, HttpContext.GetApiKeyId(), HttpContext.Connection.RemoteIpAddress, ct);
+
+        if (!resultado.Ok)
+            return ProblemaReenvio(resultado);
+
+        var atualizado = resultado.Documento!;
+        return Accepted($"/v1/documentos-fiscais/{atualizado.Id}", new
+        {
+            id = atualizado.Id,
+            status = atualizado.Status.ToString(),
+            numero = atualizado.Numero,
+            serie = atualizado.Serie,
+            atualizadoEm = atualizado.AtualizadoEm,
+            links = new
+            {
+                consulta = $"/v1/documentos-fiscais/{atualizado.Id}"
+            }
+        });
+    }
+
+    /// <summary>
+    /// Converte o resultado do reenvio em ProblemDetails, preservando a
+    /// extensão <c>campo</c> que o contrato de erro promete (docs/integracao-api.md).
+    /// </summary>
+    private IActionResult ProblemaReenvio(ServicoReenvioDocumento.Resultado r) =>
+        r.Campo is null
+            ? Problem(statusCode: r.Status, title: r.Titulo, detail: r.Detalhe)
+            : Problem(statusCode: r.Status, title: r.Titulo, detail: r.Detalhe,
+                extensions: new Dictionary<string, object?> { ["campo"] = r.Campo });
 
     /// <summary>NFS-e padrão Nacional (DPS). Rota legada (EmissaoRequest) — funciona só em sandbox; transmissão real via POST nfse/dps.</summary>
     [HttpPost("nfse")]
@@ -200,6 +252,65 @@ public class DocumentosFiscaisController : ControllerBase
         var doc = await _docRepo.ObterPorIdAsync(id, tenantId, ct);
         if (doc is null) return NotFound();
         return Ok(ParaResponse(doc));
+    }
+
+    private static readonly JsonSerializerOptions OpcoesEmissaoJson = new() { PropertyNameCaseInsensitive = true };
+
+    public record PreviewPdfRequest(string? Tipo, JsonElement Payload);
+
+    /// <summary>
+    /// Pré-visualização do DANFE/DANFCe a partir do payload de emissão — SEM
+    /// transmitir, reservar número ou persistir nada. O ERP chama antes do
+    /// POST de emissão (documento ainda em 'enviando' ou na tela de emissão)
+    /// para o contribuinte conferir o PDF. Mesma renderização do endpoint
+    /// {id}/pdf (QuestPDF), com chave/protocolo como rascunho.
+    /// </summary>
+    [HttpPost("preview-pdf")]
+    public async Task<IActionResult> PreviewPdf([FromBody] PreviewPdfRequest req, CancellationToken ct)
+    {
+        var tenantId = HttpContext.GetTenantId();
+        var tipo = (req.Tipo ?? "").Trim().ToUpperInvariant() == "NFCE"
+            ? TipoDocumento.NFCE
+            : TipoDocumento.NFE;
+        var modelo = (short)(tipo == TipoDocumento.NFCE ? 65 : 55);
+
+        // O ERP/LIB serializa o contrato em camelCase — STJ é case-sensitive
+        // por padrão, então lê com case-insensitive.
+        EmissaoRequest? pedido;
+        try
+        {
+            pedido = req.Payload.Deserialize<EmissaoRequest>(OpcoesEmissaoJson);
+        }
+        catch (JsonException)
+        {
+            return Problem(statusCode: 422, title: "Payload inválido",
+                detail: "Não foi possível interpretar o payload de emissão.");
+        }
+        if (pedido is null || pedido.Itens is not { Count: > 0 })
+            return Problem(statusCode: 422, title: "Payload incompleto",
+                detail: "Informe o payload de emissão (ambiente, itens e totais).");
+
+        var tenant = await _tenantRepo.ObterPorIdAsync(tenantId, ct);
+        if (tenant is null) return NotFound();
+
+        // Documento efêmero: só alimenta o renderizador — nada vai ao banco.
+        var doc = new DocumentoFiscal
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Tipo = tipo,
+            Modelo = modelo,
+            Ambiente = (pedido.Ambiente == "producao" ? (short)Ambiente.Producao : (short)Ambiente.Homologacao),
+            Serie = Math.Max((short)1, pedido.Serie),
+            Numero = 0, // rascunho: número só existe após transmissão
+            PayloadEntrada = JsonSerializer.Serialize(pedido),
+        };
+
+        var bytes = tipo == TipoDocumento.NFCE
+            ? await _geradorPdf.GerarDanfceAsync(doc, tenant, ct)
+            : await _geradorPdf.GerarDanfeAsync(doc, tenant, ct);
+
+        return File(bytes, "application/pdf", $"danfe-preview-{doc.Id:N}.pdf");
     }
 
     /// <summary>

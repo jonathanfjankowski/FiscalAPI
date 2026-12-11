@@ -10,6 +10,7 @@ public class FiscalDbContext : DbContext
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<ApiKey> ApiKeys => Set<ApiKey>();
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
+    public DbSet<BootstrapKey> BootstrapKeys => Set<BootstrapKey>();
     public DbSet<Certificado> Certificados => Set<Certificado>();
     public DbSet<DocumentoFiscal> DocumentosFiscais => Set<DocumentoFiscal>();
     public DbSet<SequenciaNumeracao> SequenciasNumeracao => Set<SequenciaNumeracao>();
@@ -19,6 +20,7 @@ public class FiscalDbContext : DbContext
     public DbSet<ManifestacaoDestinatario> Manifestacoes => Set<ManifestacaoDestinatario>();
     public DbSet<NsuDistribuicao> NsuDistribuicao => Set<NsuDistribuicao>();
     public DbSet<Auditoria> Auditoria => Set<Auditoria>();
+    public DbSet<PrazoCancelamento> PrazosCancelamento => Set<PrazoCancelamento>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -47,6 +49,7 @@ public class FiscalDbContext : DbContext
             b.Property(x => x.WebhookUrl).HasColumnName("webhook_url");
             b.Property(x => x.WebhookSecret).HasColumnName("webhook_secret");
             b.Property(x => x.WebhookSecretCriptografado).HasColumnName("webhook_secret_criptografado");
+            b.Property(x => x.Sandbox).HasColumnName("sandbox");
             b.Property(x => x.Ativo).HasColumnName("ativo");
             b.Property(x => x.CriadoEm).HasColumnName("criado_em");
             b.HasIndex(x => x.Cnpj).IsUnique();
@@ -180,6 +183,16 @@ public class FiscalDbContext : DbContext
             b.HasIndex(x => x.Email).IsUnique();
         });
 
+        modelBuilder.Entity<BootstrapKey>(b =>
+        {
+            b.ToTable("chave_bootstrap");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).HasColumnName("id");
+            b.Property(x => x.Prefixo).HasColumnName("prefixo").HasMaxLength(16).IsRequired();
+            b.Property(x => x.KeyHash).HasColumnName("key_hash").HasMaxLength(120).IsRequired();
+            b.Property(x => x.CriadoEm).HasColumnName("criado_em");
+        });
+
         modelBuilder.Entity<Auditoria>(b =>
         {
             b.ToTable("auditoria");
@@ -269,6 +282,17 @@ public class FiscalDbContext : DbContext
             b.Property(x => x.Ambiente).HasColumnName("ambiente");
             b.Property(x => x.UltimoNsu).HasColumnName("ultimo_nsu").HasMaxLength(15).IsRequired();
             b.HasOne<Tenant>().WithMany().HasForeignKey(x => x.TenantId);
+        });
+
+        modelBuilder.Entity<PrazoCancelamento>(b =>
+        {
+            b.ToTable("prazos_cancelamento");
+            b.HasKey(x => new { x.Uf, x.Modelo });
+            b.Property(x => x.Uf).HasColumnName("uf").HasMaxLength(2).IsRequired();
+            b.Property(x => x.Modelo).HasColumnName("modelo");
+            b.Property(x => x.PrazoMinutos).HasColumnName("prazo_minutos");
+            b.Property(x => x.Observacao).HasColumnName("observacao").HasMaxLength(300);
+            b.Property(x => x.AtualizadoEm).HasColumnName("atualizado_em");
         });
     }
 }
