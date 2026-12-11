@@ -96,22 +96,22 @@ public record NfseGibsCbsDto(
 public record NfseImovelDto(
     [property: JsonPropertyName("cMun")] int? CMun,              // município do imóvel (IBGE)
     [property: JsonPropertyName("inscImobFisc")] int? InscImobFisc, // inscrição imobiliária fiscal
-    [property: JsonPropertyName("ccib"), MaxLength(20)] string? CCIB,
+    [property: JsonPropertyName("ccib")] [MaxLength(20)] string? CCIB,
     [property: JsonPropertyName("end")] NfseImovelEndDto? End,
     [property: JsonPropertyName("gLocacao")] NfseGLocacaoDto? GLocacao);
 
 public record NfseImovelEndDto(
-    [property: JsonPropertyName("cep"), MaxLength(8)] string? Cep,
-    [property: JsonPropertyName("logradouro"), MaxLength(255)] string? Logradouro,
-    [property: JsonPropertyName("numero"), MaxLength(10)] string? Numero,
-    [property: JsonPropertyName("complemento"), MaxLength(255)] string? Complemento,
-    [property: JsonPropertyName("bairro"), MaxLength(255)] string? Bairro);
+    [property: JsonPropertyName("cep")] [MaxLength(8)] string? Cep,
+    [property: JsonPropertyName("logradouro")] [MaxLength(255)] string? Logradouro,
+    [property: JsonPropertyName("numero")] [MaxLength(10)] string? Numero,
+    [property: JsonPropertyName("complemento")] [MaxLength(255)] string? Complemento,
+    [property: JsonPropertyName("bairro")] [MaxLength(255)] string? Bairro);
 
 public record NfseGLocacaoDto(
-    [property: JsonPropertyName("pCopropriedade"), Range(0, 100)] decimal? PCopropriedade,
-    [property: JsonPropertyName("vTotOper"), Range(0, double.MaxValue)] decimal? VTotOper,
-    [property: JsonPropertyName("vDescIncondTot"), Range(0, double.MaxValue)] decimal? VDescIncondTot,
-    [property: JsonPropertyName("vDescCondTot"), Range(0, double.MaxValue)] decimal? VDescCondTot,
+    [property: JsonPropertyName("pCopropriedade")] [Range(0, 100)] decimal? PCopropriedade,
+    [property: JsonPropertyName("vTotOper")] [Range(0, double.MaxValue)] decimal? VTotOper,
+    [property: JsonPropertyName("vDescIncondTot")] [Range(0, double.MaxValue)] decimal? VDescIncondTot,
+    [property: JsonPropertyName("vDescCondTot")] [Range(0, double.MaxValue)] decimal? VDescCondTot,
     [property: JsonPropertyName("dVencOrig")] string? DVencOrig); // yyyy-MM-dd
 
 /// <summary>Corpo da substituição de NFS-e (roadmap item 3). O DPS informado
