@@ -25,7 +25,7 @@ public class DocumentosFiscaisController : ControllerBase
     private readonly IRepositorioAuditoria _auditoria;
     private readonly IFilaEmissao _fila;
     private readonly ValidadorConsistenciaFiscal _validador;
-    private readonly ValidadorImpostosV2 _validadorImpostosV2;
+    private readonly ValidadorImpostos _validadorImpostosV2;
     private readonly ValidadorNfseDps _validadorNfseDps;
     private readonly FiscalDbContext _db;
     private readonly IGeradorPdf _geradorPdf;
@@ -39,7 +39,7 @@ public class DocumentosFiscaisController : ControllerBase
         IRepositorioAuditoria auditoria,
         IFilaEmissao fila,
         ValidadorConsistenciaFiscal validador,
-        ValidadorImpostosV2 validadorImpostosV2,
+        ValidadorImpostos validadorImpostosV2,
         ValidadorNfseDps validadorNfseDps,
         FiscalDbContext db,
         IGeradorPdf geradorPdf,
@@ -372,19 +372,10 @@ public class DocumentosFiscaisController : ControllerBase
         }
         for (var i = 0; i < (req.NfesReferenciadas?.Count ?? 0); i++)
         {
-            var chave = new string((req.NfesReferenciadas![i].ChaveAcesso ?? "").Where(char.IsDigit).ToArray());
+            var chave = DocumentoFiscalHelper.ApenasDigitos(req.NfesReferenciadas![i].ChaveAcesso);
             if (chave.Length != 44)
                 return Problem(statusCode: 422, title: "Chave de NF-e referenciada inválida",
                     detail: $"nfesReferenciadas[{i}]: esperado 44 dígitos, recebido {chave.Length}.");
-        }
-
-        // Grupos de imposto ambíguos: item declara a lista plana legada OU o
-        // grupo tipado v2 — nunca os dois (docs/plano-evolucao-contrato-v2.md §8).
-        for (var i = 0; i < req.Itens.Count; i++)
-        {
-            if (req.Itens[i].Impostos is not null && req.Itens[i].ImpostosV2 is not null)
-                return Problem(statusCode: 400,
-                    title: $"Item {i + 1}: informe apenas 'impostos' (legado) OU 'impostosV2' — nunca os dois.");
         }
 
         // 1) Idempotência — 2ª chamada com mesma key devolve estado atual.
@@ -396,15 +387,12 @@ public class DocumentosFiscaisController : ControllerBase
         // evolucao-contrato-v2.md §5.2), a soma legada (itens = valorNota)
         // não se aplica — confere-se contra os brutos para validar o resto.
         var docValidar = new DocumentoParaValidar(
-            ValorTotal: ValidadorImpostosV2.FormulaV2Ativa(req.Totais, req.Itens)
+            ValorTotal: ValidadorImpostos.FormulaV2Ativa(req.Totais, req.Itens)
                 ? req.Itens.Sum(i => i.ValorTotal)
                 : req.Totais.ValorNota,
             Itens: req.Itens.Select(i => new ItemFiscal(
                 i.Codigo, i.Quantidade, i.ValorUnitario, i.ValorTotal)).ToList(),
-            Impostos: req.Itens
-                .SelectMany(i => i.Impostos ?? new List<ImpostoDto>())
-                .Select(im => new ImpostoFiscal(im.Cst, im.BaseCalculo, im.Aliquota, im.Valor))
-                .ToList());
+            Impostos: Array.Empty<ImpostoFiscal>());
         var inconsistencias = _validador.Validar(docValidar);
         if (inconsistencias.Count > 0)
         {

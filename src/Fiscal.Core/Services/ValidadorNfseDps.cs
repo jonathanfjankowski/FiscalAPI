@@ -46,8 +46,10 @@ public class ValidadorNfseDps
             return;
         }
 
-        var digitos = new string((toma.CnpjCpf ?? "").Where(char.IsDigit).ToArray());
-        if (digitos.Length is not (11 or 14))
+        var documento = DocumentoFiscalHelper.Normalizar(toma.CnpjCpf);
+        var valido = (documento.Length == 11 && documento.All(char.IsDigit))
+            || (documento.Length == 14 && System.Text.RegularExpressions.Regex.IsMatch(documento, @"^[0-9A-Z]{12}\d{2}$"));
+        if (!valido)
             erros.Add(new("tomador.cnpjCpf", $"CnpjCpf do tomador inválido (esperado 11 ou 14 dígitos): '{toma.CnpjCpf}'."));
 
         if (toma.Endereco is { } end)

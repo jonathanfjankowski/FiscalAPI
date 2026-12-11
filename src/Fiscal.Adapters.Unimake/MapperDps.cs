@@ -3,6 +3,7 @@ using Fiscal.Core.Contracts;
 using Fiscal.Core.Entities;
 using Fiscal.Core.Enums;
 using Fiscal.Core.Exceptions;
+using Fiscal.Core.Services;
 using Unimake.Business.DFe.Servicos;
 using NACIONAL = Unimake.Business.DFe.Xml.NFSe.NACIONAL;
 
@@ -107,14 +108,19 @@ public static class MapperDps
             DCompet = ParseDataCompetencia(req.DataCompetencia, doc),
             TpEmit = (TipoEmitenteNFSe)(req.TipoEmissor ?? 1),
             CLocEmi = cLocEmi,
-            Prest = MapearPrest(tenant),
+            Prest = MapearPrest(tenant, req),
             Toma = MapearToma(req.Tomador),
             Serv = MapearServ(req, cLocEmi),
             Valores = MapearValores(req),
         };
 
         if (req.IbsCbs is not null)
+        {
+            infDps.IndDest = req.IbsCbs.IndicadorDestinatario is { } indDest
+                ? (IndicadorDestinatarioNFSeRTC)indDest
+                : IndicadorDestinatarioNFSeRTC.ProprioTomadorAdquirente;
             infDps.IBSCBS = MapearIbsCbs(req.IbsCbs);
+        }
 
         if (substituicao is not null)
         {
@@ -147,7 +153,7 @@ public static class MapperDps
                 ? compet
                 : new DateTimeOffset(doc.CriadoEm.Year, doc.CriadoEm.Month, doc.CriadoEm.Day, 0, 0, 0, TimeSpan.Zero);
 
-    private static NACIONAL.Prest MapearPrest(Tenant tenant) => new()
+    private static NACIONAL.Prest MapearPrest(Tenant tenant, NfseDpsRequest req) => new()
     {
         CNPJ = tenant.Cnpj,
         XNome = tenant.RazaoSocial,
@@ -166,12 +172,17 @@ public static class MapperDps
                 1 or 2 or 4 => OptSimplesNacional.ME_EPP,
                 _ => OptSimplesNacional.NaoOptante,
             },
+            // NT 009: regime de apuração do IBS/CBS do optante ME/EPP
+            // (opSimpNac = 3) que ultrapassou sublimite/limite.
+            RegApTribSN = req.RegimeApuracaoIbsCbsSn is { } reg
+                ? (RegApTribSN)reg
+                : null,
         },
     };
 
     private static NACIONAL.Toma MapearToma(NfseTomaDto toma)
     {
-        var documento = new string(toma.CnpjCpf.Where(char.IsDigit).ToArray());
+        var documento = DocumentoFiscalHelper.Normalizar(toma.CnpjCpf);
         var result = new NACIONAL.Toma
         {
             XNome = toma.Nome,
@@ -326,16 +337,13 @@ public static class MapperDps
         if (string.IsNullOrWhiteSpace(dto.CodigoIndicadorOperacao))
             throw new ErroNaoRecuperavelException("ibscbs.codigoIndicadorOperacao (cIndOp) é obrigatório.");
 
-        return new NACIONAL.IBSCBS
+        var ibscbs = new NACIONAL.IBSCBS
         {
             FinNFSe = (FinalidadeNFSeRTC)dto.Finalidade,
             IndFinal = dto.IndicadorFinal is { } indFinal ? (IndicadorFinalNFSeRTC)indFinal : IndicadorFinalNFSeRTC.Sim,
             CIndOp = dto.CodigoIndicadorOperacao,
             TpOper = dto.TipoOperacaoGov is { } tpOper ? (TpOperacaoGov)tpOper : null,
             TpEnteGov = dto.TipoEnteGovernamental is { } ente ? (TipoEnteGovernamentalNFSeRTC)ente : null,
-            IndDest = dto.IndicadorDestinatario is { } indDest
-                ? (IndicadorDestinatarioNFSeRTC)indDest
-                : IndicadorDestinatarioNFSeRTC.ProprioTomadorAdquirente,
             Valores = new NACIONAL.IBSCBSValores
             {
                 Trib = new NACIONAL.IBSCBSValoresTrib
@@ -349,5 +357,37 @@ public static class MapperDps
                 },
             },
         };
+
+        if (dto.Imovel is { } imovel)
+        {
+            ibscbs.Imovel = new NACIONAL.Imovel
+            {
+                CMun = imovel.CMun ?? 0,
+                InscImobFisc = imovel.InscImobFisc ?? 0,
+                CCIB = imovel.CCIB,
+                End = imovel.End is { } end
+                    ? new NACIONAL.ImovelEnd
+                    {
+                        CEP = end.Cep,
+                        XLgr = end.Logradouro,
+                        Nro = end.Numero,
+                        XCpl = end.Complemento,
+                        XBairro = end.Bairro,
+                    }
+                    : null,
+                GLocacao = imovel.GLocacao is { } loc && !string.IsNullOrWhiteSpace(loc.DVencOrig)
+                    ? new NACIONAL.GLocacao
+                    {
+                        PCopropriedade = (double)(loc.PCopropriedade ?? 0),
+                        VTotOper = (double)(loc.VTotOper ?? 0),
+                        VDescIncondTot = loc.VDescIncondTot is { } desc ? (double)desc : null,
+                        VDescCondTot = loc.VDescCondTot is { } descCond ? (double)descCond : null,
+                        DVencOrig = DateTimeOffset.Parse(loc.DVencOrig),
+                    }
+                    : null,
+            };
+        }
+
+        return ibscbs;
     }
 }

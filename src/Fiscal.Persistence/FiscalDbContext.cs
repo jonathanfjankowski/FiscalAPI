@@ -34,6 +34,7 @@ public class FiscalDbContext : DbContext
             b.Property(x => x.Uf).HasColumnName("uf").HasMaxLength(2).IsRequired();
             b.Property(x => x.CodigoMunicipioIbge).HasColumnName("codigo_municipio_ibge").HasMaxLength(7);
             b.Property(x => x.RegimeTributario).HasColumnName("regime_tributario");
+            b.Property(x => x.TipoRegimeIbsCbs).HasColumnName("tp_regime_ibscbs");
             b.Property(x => x.AmbientePadrao).HasColumnName("ambiente_padrao");
             b.Property(x => x.InscricaoEstadual).HasColumnName("inscricao_estadual").HasMaxLength(20);
             b.Property(x => x.InscricaoMunicipal).HasColumnName("inscricao_municipal").HasMaxLength(20);

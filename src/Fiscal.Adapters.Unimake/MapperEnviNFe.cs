@@ -261,6 +261,8 @@ public static class MapperEnviNFe
             4 => CRT.SimplesNacionalMEI,
             _ => CRT.RegimeNormal,
         },
+        // NT 2026.005: regime de apuração do IBS/CBS declarado pelo emitente.
+        TpRegimeIBSCBS = tenant.TipoRegimeIbsCbs is { } tp ? (TipoRegimeIBSCBS)tp : null,
         EnderEmit = new EnderEmit
         {
             XLgr = tenant.Logradouro,
@@ -335,21 +337,18 @@ public static class MapperEnviNFe
         for (var i = 0; i < req.Itens.Count; i++)
         {
             var item = req.Itens[i];
-            var impostoV2 = item.ImpostosV2?.Icms;
+            var impostoV2 = item.Impostos?.Icms
+                ?? throw new ErroNaoRecuperavelException(
+                    $"Item {i + 1} ('{item.Codigo}') sem grupo 'impostos.icms'.");
 
-            ICMS icms;
-            ICMSUFDest? icmsUfDest = null;
-            if (impostoV2 is not null)
-                icms = MapearIcmsV2(impostoV2, i + 1, item.Codigo, out icmsUfDest);
-            else
-                icms = MapearICMS((item.Impostos ?? []).FirstOrDefault(), i + 1, item.Codigo);
+            var icms = MapearIcmsV2(impostoV2, i + 1, item.Codigo, out ICMSUFDest? icmsUfDest);
 
             var imposto = new Imposto { ICMS = icms };
             if (icmsUfDest is not null)
                 imposto.ICMSUFDest = icmsUfDest;
 
             // Grupos federais (v2 F3) — só NF-e; NFC-e não os admite.
-            var v2 = item.ImpostosV2;
+            var v2 = item.Impostos;
             if (v2 is not null && nfce && (v2.Ipi is not null || v2.Pis is not null || v2.Cofins is not null))
                 throw new ErroNaoRecuperavelException(
                     $"Item {i + 1} ('{item.Codigo}'): NFC-e não admite os grupos IPI/PIS/COFINS.");
@@ -627,6 +626,21 @@ public static class MapperEnviNFe
         };
         if (dto.BaseCalculo is { } bc) grupo.VBC = (double)bc;
 
+        if (dto.GTribRegular is { } reg)
+        {
+            grupo.GTribRegular = new GTribRegular
+            {
+                CSTReg = reg.CstReg,
+                CClassTribReg = reg.CClassTribReg,
+                PAliqEfetRegIBSUF = (double)(reg.PAliqEfetRegIBSUF ?? 0),
+                VTribRegIBSUF = (double)(reg.VTribRegIBSUF ?? 0),
+                PAliqEfetRegIBSMun = (double)(reg.PAliqEfetRegIBSMun ?? 0),
+                VTribRegIBSMun = (double)(reg.VTribRegIBSMun ?? 0),
+                PAliqEfetRegCBS = (double)(reg.PAliqEfetRegCBS ?? 0),
+                VTribRegCBS = (double)(reg.VTribRegCBS ?? 0),
+            };
+        }
+
         return new IBSCBS
         {
             CST = dto.CstIbsCbs,
@@ -654,43 +668,6 @@ public static class MapperEnviNFe
         if (dto.Aliquota is { } p) is_.PIS = (double)p;
         if (dto.Valor is { } v) is_.VIS = (double)v;
         return is_;
-    }
-
-    private static ICMS MapearICMS(ImpostoDto? imposto, int numeroItem, string codigoItem)
-    {
-        if (imposto is null)
-            throw new ErroNaoRecuperavelException(
-                $"Item {numeroItem} ('{codigoItem}') sem grupo de impostos — informe 'impostos' (legado) ou 'impostosV2'.");
-
-        var cst = imposto.Cst.Trim();
-        var origem = OrigemMercadoria.Nacional;
-
-        if (cst == "00")
-        {
-            if (imposto.BaseCalculo is null || imposto.Aliquota is null || imposto.Valor is null)
-                throw new ErroNaoRecuperavelException(
-                    $"Item {numeroItem} ('{codigoItem}'): CST 00 exige baseCalculo, aliquota e valor.");
-
-            return new ICMS
-            {
-                ICMS00 = new ICMS00
-                {
-                    Orig = origem,
-                    CST = "00",
-                    ModBC = ModalidadeBaseCalculoICMS.ValorOperacao,
-                    VBC = (double)imposto.BaseCalculo.Value,
-                    PICMS = (double)imposto.Aliquota.Value,
-                    VICMS = (double)imposto.Valor.Value,
-                },
-            };
-        }
-
-        if (cst is "40" or "41" or "50")
-            return new ICMS { ICMS40 = new ICMS40 { Orig = origem, CST = cst } };
-
-        throw new ErroNaoRecuperavelException(
-            $"Item {numeroItem} ('{codigoItem}'): CST '{cst}' não suportado pela lista plana 'impostos' " +
-            "(suporta 00, 40, 41 e 50; os demais CSTs e CSOSN do Simples Nacional usam o grupo 'impostosV2').");
     }
 
     private static ICMS MapearIcmsV2(IcmsDto icms, int numeroItem, string codigoItem, out ICMSUFDest? icmsUfDest)
@@ -1174,25 +1151,25 @@ public static class MapperEnviNFe
         {
             if (item.ValorDesconto is { } descontoItem)
                 vDesc += descontoItem;
-            if (item.ImpostosV2?.Ipi is { } ipi)
+            if (item.Impostos?.Ipi is { } ipi)
                 vIpi += ipi.Valor ?? 0;
-            if (item.ImpostosV2?.Ii is { } ii)
+            if (item.Impostos?.Ii is { } ii)
                 vIi += ii.ValorIi ?? 0;
-            if (item.ImpostosV2?.Pis is { } pis)
+            if (item.Impostos?.Pis is { } pis)
                 vPis += pis.Valor ?? 0;
-            if (item.ImpostosV2?.Cofins is { } cofins)
+            if (item.Impostos?.Cofins is { } cofins)
                 vCofins += cofins.Valor ?? 0;
-            if (item.ImpostosV2?.IbsCbs is { } ibsCbs)
+            if (item.Impostos?.IbsCbs is { } ibsCbs)
             {
                 vBcIbsCbs += ibsCbs.BaseCalculo ?? 0;
                 vIbsUf += ibsCbs.ValorIbsEstadual ?? 0;
                 vIbsMun += ibsCbs.ValorIbsMunicipal ?? 0;
                 vCbsTotal += ibsCbs.ValorCbs ?? 0;
             }
-            if (item.ImpostosV2?.Is is { } isItem)
+            if (item.Impostos?.Is is { } isItem)
                 vIsTotal += isItem.Valor ?? 0;
 
-            if (item.ImpostosV2?.Icms is { } icms)
+            if (item.Impostos?.Icms is { } icms)
             {
                 vBc += icms.BaseCalculo ?? 0;
                 vIcms += icms.Valor ?? 0;
@@ -1214,11 +1191,8 @@ public static class MapperEnviNFe
             }
             else
             {
-                foreach (var im in item.Impostos ?? [])
-                {
-                    vBc += im.BaseCalculo ?? 0;
-                    vIcms += im.Valor ?? 0;
-                }
+                vBc += item.Impostos?.Icms?.BaseCalculo ?? 0;
+                vIcms += item.Impostos?.Icms?.Valor ?? 0;
             }
         }
 

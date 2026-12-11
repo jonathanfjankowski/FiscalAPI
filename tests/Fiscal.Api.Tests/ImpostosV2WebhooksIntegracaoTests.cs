@@ -33,7 +33,7 @@ public class ImpostosV2WebhooksIntegracaoTests(EmissaoIntegracaoTests.Factory fa
         return client;
     }
 
-    private static object ItemComIcmsV2(object icms, object? legado = null) => new
+    private static object ItemComIcmsV2(object icms) => new
     {
         codigo = "SKU1",
         descricao = "Produto Teste",
@@ -42,8 +42,7 @@ public class ImpostosV2WebhooksIntegracaoTests(EmissaoIntegracaoTests.Factory fa
         quantidade = 2,
         valorUnitario = 50,
         valorTotal = 100,
-        impostos = legado,
-        impostosV2 = new { icms },
+        impostos = new { icms },
     };
 
     private HttpRequestMessage EmissaoRequest(object item, string idem)
@@ -75,20 +74,6 @@ public class ImpostosV2WebhooksIntegracaoTests(EmissaoIntegracaoTests.Factory fa
         resp.StatusCode.Should().Be(HttpStatusCode.Accepted);
         var body = await resp.Content.ReadFromJsonAsync<JsonElement>();
         body.GetProperty("status").GetString().Should().Be("PENDENTE");
-    }
-
-    [Fact]
-    public async Task Emissao_com_impostos_e_impostosV2_no_mesmo_item_retorna_400()
-    {
-        var client = Client();
-        var legado = new[] { new { cst = "00", baseCalculo = 100m, aliquota = 18m, valor = 18m } };
-        var item = ItemComIcmsV2(new { origem = 0, csosn = "102" }, legado);
-
-        var resp = await client.SendAsync(EmissaoRequest(item, $"amb-{Guid.NewGuid()}"));
-
-        resp.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        var body = await resp.Content.ReadAsStringAsync();
-        body.Should().Contain("nunca os dois");
     }
 
     [Fact]
@@ -274,7 +259,7 @@ public class ImpostosV2WebhooksIntegracaoTests(EmissaoIntegracaoTests.Factory fa
                         valorUnitario = 50,
                         valorTotal = 100,
                         valorDesconto = 10,
-                        impostosV2 = new
+                        impostos = new
                         {
                             icms = new { origem = 0, cst = "00", baseCalculo = 90, aliquota = 18, valor = 16.2 },
                         },
@@ -307,7 +292,7 @@ public class ImpostosV2WebhooksIntegracaoTests(EmissaoIntegracaoTests.Factory fa
                     {
                         codigo = "SKU1", descricao = "x", ncm = "12345678", cfop = "5102",
                         quantidade = 1, valorUnitario = 100, valorTotal = 100, valorDesconto = 10,
-                        impostosV2 = new { icms = new { origem = 0, cst = "00", baseCalculo = 90, aliquota = 18, valor = 16.2 } },
+                        impostos = new { icms = new { origem = 0, cst = "00", baseCalculo = 90, aliquota = 18, valor = 16.2 } },
                     },
                 },
                 totais = new { valorProdutos = 100, valorNota = 100 }, // fórmula v2: 100 − 10 = 90
@@ -339,7 +324,7 @@ public class ImpostosV2WebhooksIntegracaoTests(EmissaoIntegracaoTests.Factory fa
                     {
                         codigo = "SKU1", descricao = "x", ncm = "12345678", cfop = "5102",
                         quantidade = 1, valorUnitario = 100, valorTotal = 100,
-                        impostosV2 = new
+                        impostos = new
                         {
                             icms = new { origem = 0, cst = "00", baseCalculo = 100, aliquota = 18, valor = 18 },
                             ipi = new { cst = "00", baseCalculo = 100, aliquota = 10, valor = 10 },
@@ -468,7 +453,7 @@ public class ImpostosV2WebhooksIntegracaoTests(EmissaoIntegracaoTests.Factory fa
                     {
                         codigo = "SKU1", descricao = "x", ncm = "12345678", cfop = "5102",
                         quantidade = 1, valorUnitario = 100, valorTotal = 100,
-                        impostosV2 = new
+                        impostos = new
                         {
                             icms = new { origem = 0, cst = "00", baseCalculo = 100, aliquota = 18, valor = 18 },
                             ibsCbs = new

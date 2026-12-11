@@ -4,6 +4,7 @@ using Fiscal.Core.Contracts;
 using Fiscal.Core.Entities;
 using Fiscal.Core.Enums;
 using Fiscal.Core.Exceptions;
+using Fiscal.Core.Services;
 using Fiscal.Core.Interfaces;
 using Unimake.Business.DFe.Servicos;
 using Unimake.Business.DFe.Xml.NFe;
@@ -221,5 +222,5 @@ public class TransmissorEventoUnimake : ITransmissorEventoFiscal
         return (servico.Result, servico.RetornoWSString);
     }
 
-    private static string SomenteDigitos(string cnpj) => new(cnpj.Where(char.IsDigit).ToArray());
+    private static string SomenteDigitos(string cnpj) => DocumentoFiscalHelper.Normalizar(cnpj);
 }

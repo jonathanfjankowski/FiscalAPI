@@ -19,6 +19,7 @@ public record PerfilTenantRequest(
     string? Cep,
     string? NomeMunicipio,
     short? RegimeTributario,
+    short? TipoRegimeIbsCbs,
     string? CscId,
     string? Csc);
 
@@ -95,6 +96,12 @@ public class TenantsController : ControllerBase
             if (req.RegimeTributario is < 1 or > 4)
                 return Problem(statusCode: 422, title: "RegimeTributario inválido", detail: "Use 1, 2, 3 ou 4 (MEI).");
             tenant.RegimeTributario = req.RegimeTributario.Value;
+        }
+        if (req.TipoRegimeIbsCbs is not null)
+        {
+            if (req.TipoRegimeIbsCbs is < 1 or > 4)
+                return Problem(statusCode: 422, title: "TipoRegimeIbsCbs inválido", detail: "Use 1–4 (NT 2026.005).");
+            tenant.TipoRegimeIbsCbs = req.TipoRegimeIbsCbs.Value;
         }
 
         if (req.Csc is not null)

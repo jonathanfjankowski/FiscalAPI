@@ -30,7 +30,7 @@ public class GeradorPdfQuestPdfTests
                   "codigoMunicipioIbge": "4106902", "nomeMunicipio": "Curitiba", "uf": "PR" } },
               "itens": [ { "codigo": "SKU1", "descricao": "Produto Teste", "ncm": "12345678",
                 "cfop": "5102", "quantidade": 2, "valorUnitario": 50, "valorTotal": 100,
-                "impostos": [ { "cst": "00", "baseCalculo": 100, "aliquota": 18, "valor": 18 } ] } ],
+                "impostos": { "icms": { "cst": "00", "baseCalculo": 100, "aliquota": 18, "valor": 18 } } } ],
               "totais": { "valorProdutos": 100, "valorNota": 100 },
               "pagamento": [ { "forma": "01", "valor": 100 } ],
               "naturezaOperacao": "VENDA DE MERCADORIA"
@@ -159,7 +159,7 @@ public class GeradorPdfQuestPdfTests
     }
 
     [Fact]
-    public void SomaBaseIcms_e_SomaIcms_leem_impostosV2_corretamente()
+    public void SomaBaseIcms_e_SomaIcms_leem_impostos_corretamente()
     {
         var req = new Fiscal.Core.Contracts.EmissaoRequest(
             Ambiente: "homologacao",
@@ -175,8 +175,7 @@ public class GeradorPdfQuestPdfTests
                     Quantidade: 2,
                     ValorUnitario: 50,
                     ValorTotal: 100,
-                    Impostos: null,
-                    ImpostosV2: new Fiscal.Core.Contracts.ItemImpostosDtoV2(
+                    Impostos: new Fiscal.Core.Contracts.ItemImpostosDto(
                         Icms: new Fiscal.Core.Contracts.IcmsDto(
                             Origem: 0,
                             Cst: "00",
@@ -201,7 +200,7 @@ public class GeradorPdfQuestPdfTests
     }
 
     [Fact]
-    public async Task Danfe_com_impostosV2_e_infCpl_gera_pdf_valido()
+    public async Task Danfe_com_impostos_e_infCpl_gera_pdf_valido()
     {
         var doc = Documento(55, "AUTORIZADA");
         doc.PayloadEntrada = """
@@ -215,7 +214,7 @@ public class GeradorPdfQuestPdfTests
               "itens": [{
                 "codigo": "SKU1", "descricao": "Produto V2", "ncm": "12345678", "cfop": "1202",
                 "quantidade": 2, "valorUnitario": 50, "valorTotal": 100,
-                "impostosV2": {
+                "impostos": {
                   "icms": { "origem": 0, "cst": "00", "baseCalculo": 100, "aliquota": 18, "valor": 18 },
                   "pis": { "cst": "01", "baseCalculo": 100, "aliquota": 1.65, "valor": 1.65 },
                   "cofins": { "cst": "01", "baseCalculo": 100, "aliquota": 7.60, "valor": 7.60 }

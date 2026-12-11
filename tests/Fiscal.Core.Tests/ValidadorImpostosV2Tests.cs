@@ -11,16 +11,16 @@ namespace Fiscal.Core.Tests;
 /// CST ou CSOSN, obrigatoriedade por código, isento × valor e aritmética
 /// por grupo (tolerância R$ 0,01).
 /// </summary>
-public class ValidadorImpostosV2Tests
+public class ValidadorImpostosTests
 {
     private static ItemDto Item(IcmsDto icms) => new(
         Codigo: "SKU1", Descricao: "Produto", Ncm: "12345678", Cfop: "5102",
         Quantidade: 1, ValorUnitario: 100, ValorTotal: 100,
-        Impostos: null, ImpostosV2: new ItemImpostosDtoV2(icms));
+        Impostos: new ItemImpostosDto(icms));
 
     private static string[] Validar(ItemDto item)
     {
-        var erros = new ValidadorImpostosV2().Validar([item]);
+        var erros = new ValidadorImpostos().Validar([item]);
         return [.. erros.Select(e => $"{e.Campo}: {e.Mensagem}")];
     }
 
@@ -249,8 +249,7 @@ public class ValidadorImpostosV2Tests
     {
         var item = new ItemDto(
             Codigo: "SKU1", Descricao: "Produto", Ncm: "12345678", Cfop: "5102",
-            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: null,
-            ImpostosV2: new ItemImpostosDtoV2(
+            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Pis: new PisDto(Cst: "04", Valor: 1.65m)));
 
@@ -262,8 +261,7 @@ public class ValidadorImpostosV2Tests
     {
         var item = new ItemDto(
             Codigo: "SKU1", Descricao: "Produto", Ncm: "12345678", Cfop: "5102",
-            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: null,
-            ImpostosV2: new ItemImpostosDtoV2(
+            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Pis: new PisDto(Cst: "01", BaseCalculo: 100)));
 
@@ -275,12 +273,11 @@ public class ValidadorImpostosV2Tests
     {
         var item = new ItemDto(
             Codigo: "SKU1", Descricao: "Produto", Ncm: "12345678", Cfop: "5102",
-            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: null,
-            ImpostosV2: new ItemImpostosDtoV2(
+            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Pis: new PisDto(Cst: "01", BaseCalculo: 100, Aliquota: 1.65m, Valor: 5)));
 
-        Validar(item).Should().Contain(e => e.Contains("impostosV2.pis.valor"));
+        Validar(item).Should().Contain(e => e.Contains("impostos.pis.valor"));
     }
 
     [Fact]
@@ -288,12 +285,11 @@ public class ValidadorImpostosV2Tests
     {
         var item = new ItemDto(
             Codigo: "SKU1", Descricao: "Produto", Ncm: "12345678", Cfop: "5102",
-            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: null,
-            ImpostosV2: new ItemImpostosDtoV2(
+            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Cofins: new CofinsDto(Cst: "01", BaseCalculo: 100, Aliquota: 7.6m, Valor: 7.6m)));
 
-        var erros = new ValidadorImpostosV2().Validar([item], nfce: true);
+        var erros = new ValidadorImpostos().Validar([item], nfce: true);
         erros.Should().Contain(e => e.Mensagem.Contains("NFC-e não admite"));
     }
 
@@ -302,8 +298,7 @@ public class ValidadorImpostosV2Tests
     {
         var itens = new List<ItemDto>
         {
-            new("SKU1", "Produto", "12345678", "5102", 1, 100, 100, Impostos: null,
-                ImpostosV2: new ItemImpostosDtoV2(
+            new("SKU1", "Produto", "12345678", "5102", 1, 100, 100, Impostos: new ItemImpostosDto(
                     Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                     Ipi: new IpiDto(Cst: "00", BaseCalculo: 100, Aliquota: 10, Valor: 10),
                     Pis: new PisDto(Cst: "01", BaseCalculo: 100, Aliquota: 1.65m, Valor: 1.65m),
@@ -314,11 +309,11 @@ public class ValidadorImpostosV2Tests
             ValorFrete: 100, ValorSeguro: 10, OutrasDespesas: 5);
 
         // 100 − 10 + 100 + 10 + 5 + IPI 10 = 215? Não: ST/FCP-ST 0, IPI 10 → 215. ValorNota errado de propósito abaixo.
-        var errosErrado = new ValidadorImpostosV2().ValidarTotais(totais, itens);
+        var errosErrado = new ValidadorImpostos().ValidarTotais(totais, itens);
         errosErrado.Should().NotBeEmpty();
 
         var totaisOk = totais with { ValorNota = 215 };
-        var errosOk = new ValidadorImpostosV2().ValidarTotais(totaisOk, itens);
+        var errosOk = new ValidadorImpostos().ValidarTotais(totaisOk, itens);
         errosOk.Should().BeEmpty();
     }
 
@@ -332,7 +327,7 @@ public class ValidadorImpostosV2Tests
         };
         var totais = new TotaisDto(ValorProdutos: 100, ValorNota: 100);
 
-        var erros = new ValidadorImpostosV2().ValidarTotais(totais, itens);
+        var erros = new ValidadorImpostos().ValidarTotais(totais, itens);
         erros.Should().BeEmpty();
     }
     [Fact]
@@ -340,8 +335,7 @@ public class ValidadorImpostosV2Tests
     {
         var item = new ItemDto(
             Codigo: "SKU1", Descricao: "Produto", Ncm: "12345678", Cfop: "5102",
-            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: null,
-            ImpostosV2: new ItemImpostosDtoV2(
+            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 IbsCbs: new IbsCbsDto(
                     CstIbsCbs: "1", CClassTrib: "000001", BaseCalculo: 100,
@@ -356,8 +350,7 @@ public class ValidadorImpostosV2Tests
     {
         var item = new ItemDto(
             Codigo: "SKU1", Descricao: "Produto", Ncm: "12345678", Cfop: "5102",
-            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: null,
-            ImpostosV2: new ItemImpostosDtoV2(
+            Quantidade: 1, ValorUnitario: 100, ValorTotal: 100, Impostos: new ItemImpostosDto(
                 Icms: new IcmsDto(Origem: 0, Cst: "00", BaseCalculo: 100, Aliquota: 18, Valor: 18),
                 Is: new IsDto(CstIs: "01", CClassTribIs: "000005",
                     BaseCalculo: 100, Aliquota: 10, Valor: 10,
@@ -402,7 +395,7 @@ public class ValidadorImpostosV2Tests
         var erros = Validar(Item(new IcmsDto(Origem: 0, Cst: "00",
             BaseCalculo: 333.33m, Aliquota: 18, Valor: 59.98m)));
 
-        erros.Should().Contain(e => e.Contains("impostosV2.icms.valor"));
+        erros.Should().Contain(e => e.Contains("impostos.icms.valor"));
     }
 
     [Fact]
@@ -441,6 +434,26 @@ public class ValidadorImpostosV2Tests
                 ValorIcmsDestino: 0, ValorIcmsOrigem: 0))));
 
         erros.Should().BeEmpty();
+    }
+
+    [Fact]
+    public void Simples_nacional_dispensa_ibsCbs_ate_fevereiro_2027_e_exige_em_marco()
+    {
+        var item = Item(new IcmsDto(Origem: 0, Csosn: "102"));
+        var validador = new ValidadorImpostos();
+
+        validador.Validar([item], crt: 1, dataReferencia: new DateOnly(2027, 2, 28)).Should().BeEmpty();
+
+        var errosMarco = validador.Validar([item], crt: 4, dataReferencia: new DateOnly(2027, 3, 1));
+        errosMarco.Should().Contain(e => e.Campo == "itens[0].impostos.ibsCbs");
+    }
+
+    [Fact]
+    public void DocumentoFiscalHelper_valida_cnpj_alfanumerico()
+    {
+        DocumentoFiscalHelper.Normalizar("12.abc.345/01de-35").Should().Be("12ABC34501DE35");
+        DocumentoFiscalHelper.ValidarCnpj("12ABC34501DE35").Should().BeTrue();
+        DocumentoFiscalHelper.ValidarCnpj("12ABC34501DE36").Should().BeFalse();
     }
 
     [Fact]
@@ -510,18 +523,18 @@ public class ValidadorImpostosV2Tests
     {
         var itens = new List<ItemDto>
         {
-            new("SKU1", "Produto", "12345678", "5102", 1, 100, 100, Impostos: null,
-                ImpostosV2: new ItemImpostosDtoV2(
+            new("SKU1", "Produto", "12345678", "5102", 1, 100, 100,
+                Impostos: new ItemImpostosDto(
                     Icms: new IcmsDto(Origem: 0, Cst: "40",
                         BaseCalculo: 100, Aliquota: 18, ValorDesonerado: 18, MotivoDesoneracao: "9"))),
         };
 
         // 100 bruto − 18 desonerado = 82
         var totaisOk = new TotaisDto(ValorProdutos: 100, ValorNota: 82, ValorDesonerado: 18);
-        new ValidadorImpostosV2().ValidarTotais(totaisOk, itens).Should().BeEmpty();
+        new ValidadorImpostos().ValidarTotais(totaisOk, itens).Should().BeEmpty();
 
         var totaisErrado = totaisOk with { ValorNota = 100 };
-        var erros = new ValidadorImpostosV2().ValidarTotais(totaisErrado, itens);
+        var erros = new ValidadorImpostos().ValidarTotais(totaisErrado, itens);
         erros.Should().Contain(e => e.Mensagem.Contains("desonerado"));
     }
 }

@@ -84,6 +84,12 @@ services:
       timeout: 3s
       retries: 10
 
+  calculadora-rtc:
+    image: ghcr.io/receitafederal/calculadora-rtc-simples-nacional:latest
+    ports:
+      - "8085:8080"
+    restart: unless-stopped
+
   postgres:
     image: postgres:16-alpine
     command:

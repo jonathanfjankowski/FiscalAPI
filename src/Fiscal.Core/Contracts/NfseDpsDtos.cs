@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
 
 namespace Fiscal.Core.Contracts;
 
@@ -21,7 +22,9 @@ public record NfseDpsRequest(
     [Required] NfseServicoDto Servico,
     [Required] NfseValoresDto Valores,
     NfseIbsCbsDto? IbsCbs,                // bloco RTC (reforma) — layout 1.01
-    string? InformacoesComplementares);
+    string? InformacoesComplementares,
+    // NT 009: regime de apuração do IBS/CBS no Simples (regApTribSN 1–3).
+    int? RegimeApuracaoIbsCbsSn = null);
 
 public record NfseTomaDto(
     [Required, MaxLength(14)] string CnpjCpf,
@@ -81,12 +84,35 @@ public record NfseIbsCbsDto(
     int? TipoOperacaoGov,                                       // tpOper 1–5 (ente governamental)
     int? TipoEnteGovernamental,                                 // tpEnteGov 1–4
     int? IndicadorDestinatario,                                 // indDest 0/1 — default 0
-    [Required] NfseGibsCbsDto GibbsCbs);
+    [Required] NfseGibsCbsDto GibbsCbs,
+    NfseImovelDto? Imovel = null);
 
 public record NfseGibsCbsDto(
     [Required, MaxLength(3)] string Cst,                        // 3 dígitos (tabela SEPEC)
     [Required, MaxLength(6)] string CClassTrib,                 // 6 dígitos (tabela SEPEC)
     [MaxLength(2)] string? CodigoCreditoPresumido);
+
+/// <summary>Grupo imóvel da DPS (operações imobiliárias/locação).</summary>
+public record NfseImovelDto(
+    [property: JsonPropertyName("cMun")] int? CMun,              // município do imóvel (IBGE)
+    [property: JsonPropertyName("inscImobFisc")] int? InscImobFisc, // inscrição imobiliária fiscal
+    [property: JsonPropertyName("ccib")] [MaxLength(20)] string? CCIB,
+    [property: JsonPropertyName("end")] NfseImovelEndDto? End,
+    [property: JsonPropertyName("gLocacao")] NfseGLocacaoDto? GLocacao);
+
+public record NfseImovelEndDto(
+    [property: JsonPropertyName("cep")] [MaxLength(8)] string? Cep,
+    [property: JsonPropertyName("logradouro")] [MaxLength(255)] string? Logradouro,
+    [property: JsonPropertyName("numero")] [MaxLength(10)] string? Numero,
+    [property: JsonPropertyName("complemento")] [MaxLength(255)] string? Complemento,
+    [property: JsonPropertyName("bairro")] [MaxLength(255)] string? Bairro);
+
+public record NfseGLocacaoDto(
+    [property: JsonPropertyName("pCopropriedade")] [Range(0, 100)] decimal? PCopropriedade,
+    [property: JsonPropertyName("vTotOper")] [Range(0, double.MaxValue)] decimal? VTotOper,
+    [property: JsonPropertyName("vDescIncondTot")] [Range(0, double.MaxValue)] decimal? VDescIncondTot,
+    [property: JsonPropertyName("vDescCondTot")] [Range(0, double.MaxValue)] decimal? VDescCondTot,
+    [property: JsonPropertyName("dVencOrig")] string? DVencOrig); // yyyy-MM-dd
 
 /// <summary>Corpo da substituição de NFS-e (roadmap item 3). O DPS informado
 /// vira a NFS-e substituta; a original (chave no path) é substituída.</summary>

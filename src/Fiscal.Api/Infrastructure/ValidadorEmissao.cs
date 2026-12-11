@@ -16,11 +16,11 @@ namespace Fiscal.Api.Infrastructure;
 public class ValidadorEmissao
 {
     private readonly ValidadorConsistenciaFiscal _validador;
-    private readonly ValidadorImpostosV2 _validadorImpostosV2;
+    private readonly ValidadorImpostos _validadorImpostosV2;
 
     public ValidadorEmissao(
         ValidadorConsistenciaFiscal validador,
-        ValidadorImpostosV2 validadorImpostosV2)
+        ValidadorImpostos validadorImpostosV2)
     {
         _validador = validador;
         _validadorImpostosV2 = validadorImpostosV2;
@@ -63,29 +63,19 @@ public class ValidadorEmissao
             }
         }
 
-        // Grupos de imposto ambíguos: item declara a lista plana legada OU o
-        // grupo tipado v2 — nunca os dois (docs/plano-evolucao-contrato-v2.md §8).
-        for (var i = 0; i < req.Itens.Count; i++)
-        {
-            if (req.Itens[i].Impostos is not null && req.Itens[i].ImpostosV2 is not null)
-            {
-                return new Resultado(400,
-                    $"Item {i + 1}: informe apenas 'impostos' (legado) OU 'impostosV2' — nunca os dois.");
-            }
-        }
-
         // Aritmética dos itens. Com a fórmula v2 do total
         // (docs/plano-evolucao-contrato-v2.md §5.2), a soma legada
         // (itens = valorNota) não se aplica — confere-se contra os brutos.
         var docValidar = new DocumentoParaValidar(
-            ValorTotal: ValidadorImpostosV2.FormulaV2Ativa(req.Totais, req.Itens)
+            ValorTotal: ValidadorImpostos.FormulaV2Ativa(req.Totais, req.Itens)
                 ? req.Itens.Sum(i => i.ValorTotal)
                 : req.Totais.ValorNota,
             Itens: req.Itens.Select(i => new ItemFiscal(
                 i.Codigo, i.Quantidade, i.ValorUnitario, i.ValorTotal)).ToList(),
             Impostos: req.Itens
-                .SelectMany(i => i.Impostos ?? new List<ImpostoDto>())
-                .Select(im => new ImpostoFiscal(im.Cst, im.BaseCalculo, im.Aliquota, im.Valor))
+                .SelectMany(i => i.Impostos?.Icms is { } icms
+                    ? new[] { new ImpostoFiscal(icms.Cst ?? icms.Csosn ?? string.Empty, icms.BaseCalculo, icms.Aliquota, icms.Valor) }
+                    : [])
                 .ToList());
 
         var inconsistencias = _validador.Validar(docValidar);

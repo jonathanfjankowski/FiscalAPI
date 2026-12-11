@@ -16,6 +16,7 @@ public record AdminTenantRequest(
     string? Uf,
     string? CodigoMunicipioIbge,
     short? RegimeTributario,
+    short? TipoRegimeIbsCbs,
     string? AmbientePadrao,
     string? InscricaoEstadual,
     string? Logradouro,
@@ -44,6 +45,7 @@ public record AdminTenantResponse(
     string Uf,
     string? CodigoMunicipioIbge,
     short RegimeTributario,
+    short? TipoRegimeIbsCbs,
     string AmbientePadrao,
     string? InscricaoEstadual,
     string? Logradouro,
@@ -104,6 +106,7 @@ public class AdminTenantsController : ControllerBase
             .Select(t => new AdminTenantResponse(
                 t.Id, t.Cnpj, t.RazaoSocial, t.Uf, t.CodigoMunicipioIbge,
                 t.RegimeTributario,
+                t.TipoRegimeIbsCbs,
                 t.AmbientePadrao == (short)Ambiente.Producao ? "producao" : "homologacao",
                 t.InscricaoEstadual, t.Logradouro, t.Numero, t.Complemento, t.Bairro,
                 t.Cep, t.NomeMunicipio, t.WebhookUrl, t.Sandbox, t.Ativo, t.CriadoEm,
@@ -122,6 +125,7 @@ public class AdminTenantsController : ControllerBase
             .Select(t => new AdminTenantResponse(
                 t.Id, t.Cnpj, t.RazaoSocial, t.Uf, t.CodigoMunicipioIbge,
                 t.RegimeTributario,
+                t.TipoRegimeIbsCbs,
                 t.AmbientePadrao == (short)Ambiente.Producao ? "producao" : "homologacao",
                 t.InscricaoEstadual, t.Logradouro, t.Numero, t.Complemento, t.Bairro,
                 t.Cep, t.NomeMunicipio, t.WebhookUrl, t.Sandbox, t.Ativo, t.CriadoEm,
@@ -152,6 +156,8 @@ public class AdminTenantsController : ControllerBase
                 detail: "Use 'producao' ou 'homologacao' (ou omita o campo para não criar chave).");
         if (req.RegimeTributario is < 1 or > 4)
             return Problem(statusCode: 422, title: "RegimeTributario inválido", detail: "Use 1 (Simples), 2 (Simples exceto sublimite), 3 (Regime Normal) ou 4 (MEI).");
+        if (req.TipoRegimeIbsCbs is < 1 or > 4)
+            return Problem(statusCode: 422, title: "TipoRegimeIbsCbs inválido", detail: "Use 1–4 (NT 2026.005).");
         var sandboxEfetivo = req.Sandbox ?? _sandbox;
         var problemaWebhook = Infrastructure.ValidadorWebhookUrl.Validar(req.WebhookUrl, sandboxEfetivo);
         if (problemaWebhook is not null)
@@ -171,6 +177,7 @@ public class AdminTenantsController : ControllerBase
             Uf = req.Uf.Trim().ToUpperInvariant(),
             CodigoMunicipioIbge = req.CodigoMunicipioIbge,
             RegimeTributario = req.RegimeTributario ?? 3,
+            TipoRegimeIbsCbs = req.TipoRegimeIbsCbs,
             AmbientePadrao = req.AmbientePadrao == "producao" ? (short)Ambiente.Producao : (short)Ambiente.Homologacao,
             InscricaoEstadual = req.InscricaoEstadual,
             Logradouro = req.Logradouro,
@@ -249,7 +256,7 @@ public class AdminTenantsController : ControllerBase
         var resposta = new AdminTenantCriadoComApiKeyResponse(
             new AdminTenantResponse(
                 tenant.Id, tenant.Cnpj, tenant.RazaoSocial, tenant.Uf, tenant.CodigoMunicipioIbge,
-                tenant.RegimeTributario,
+                tenant.RegimeTributario, tenant.TipoRegimeIbsCbs,
                 tenant.AmbientePadrao == (short)Ambiente.Producao ? "producao" : "homologacao",
                 tenant.InscricaoEstadual, tenant.Logradouro, tenant.Numero, tenant.Complemento,
                 tenant.Bairro, tenant.Cep, tenant.NomeMunicipio, tenant.WebhookUrl, tenant.Sandbox, tenant.Ativo,
@@ -300,6 +307,12 @@ public class AdminTenantsController : ControllerBase
             if (req.RegimeTributario is < 1 or > 4)
                 return Problem(statusCode: 422, title: "RegimeTributario inválido", detail: "Use 1, 2, 3 ou 4 (MEI).");
             tenant.RegimeTributario = req.RegimeTributario.Value;
+        }
+        if (req.TipoRegimeIbsCbs is not null)
+        {
+            if (req.TipoRegimeIbsCbs is < 1 or > 4)
+                return Problem(statusCode: 422, title: "TipoRegimeIbsCbs inválido", detail: "Use 1–4 (NT 2026.005).");
+            tenant.TipoRegimeIbsCbs = req.TipoRegimeIbsCbs.Value;
         }
         if (req.AmbientePadrao is not null)
         {
@@ -390,5 +403,5 @@ public class AdminTenantsController : ControllerBase
     }
 
     private static string SomenteDigitos(string? valor) =>
-        new string((valor ?? "").Where(char.IsDigit).ToArray());
+        Fiscal.Core.Services.DocumentoFiscalHelper.Normalizar(valor);
 }

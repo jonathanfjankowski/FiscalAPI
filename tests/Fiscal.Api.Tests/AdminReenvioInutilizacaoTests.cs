@@ -35,7 +35,7 @@ public class AdminReenvioInutilizacaoTests : IClassFixture<AdminIntegracaoTests.
               "codigoMunicipioIbge": "4106902", "nomeMunicipio": "Curitiba", "uf": "PR" } },
           "itens": [ { "codigo": "SKU1", "descricao": "Produto Teste", "ncm": "12345678",
             "cfop": "5102", "quantidade": 2, "valorUnitario": 50, "valorTotal": 100,
-            "impostos": [ { "cst": "00", "baseCalculo": 100, "aliquota": 18, "valor": 18 } ] } ],
+            "impostos": { "icms": { "cst": "00", "baseCalculo": 100, "aliquota": 18, "valor": 18 } } } ],
           "totais": { "valorProdutos": 100, "valorNota": 100 },
           "pagamento": [ { "forma": "01", "valor": 100 } ],
           "naturezaOperacao": "VENDA DE MERCADORIA"

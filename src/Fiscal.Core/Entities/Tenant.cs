@@ -10,6 +10,14 @@ public class Tenant
     public string Uf { get; set; } = string.Empty;
     public string? CodigoMunicipioIbge { get; set; }
     public short RegimeTributario { get; set; }
+
+    /// <summary>
+    /// Tipo de Regime de Apuração do IBS e da CBS do emitente (NT 2026.005):
+    /// 1 Simples com opção pelo regime regular · 2 Regime Normal com opção
+    /// pendente pelo Simples sem regime regular · 3 idem CRT 2 · 4 Regime
+    /// Normal com opção pendente pelo Simples e regime regular.
+    /// </summary>
+    public short? TipoRegimeIbsCbs { get; set; }
     public short AmbientePadrao { get; set; } = (short)Ambiente.Homologacao;
 
     // Dados do emitente exigidos pelo layout da NFe (grupo emit/enderEmit).
