@@ -118,6 +118,28 @@ public class MapperDpsTests
     }
 
     [Fact]
+    public void Imovel_e_locacao_vao_para_a_dps()
+    {
+        var dps = Mapear(Request(r => r with
+        {
+            IbsCbs = r.IbsCbs! with
+            {
+                Imovel = new NfseImovelDto(
+                    CMun: 4106902, InscImobFisc: 123456, CCIB: "CCIB123",
+                    End: new NfseImovelEndDto("80000000", "Rua do Imóvel", "10", null, "Centro"),
+                    GLocacao: new NfseGLocacaoDto(100, 5000, null, null, "2027-01-10")),
+            },
+        }));
+
+        var imovel = dps.InfDPS.IBSCBS!.Imovel!;
+        imovel.CMun.Should().Be(4106902);
+        imovel.InscImobFisc.Should().Be(123456);
+        imovel.End!.XLgr.Should().Be("Rua do Imóvel");
+        imovel.GLocacao!.VTotOper.Should().Be(5000);
+        imovel.GLocacao.DVencOrig.Should().Be(new DateTimeOffset(2027, 1, 10, 0, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
     public void Regime_de_apuracao_do_ibscbs_do_simples_vai_para_o_prestador()
     {
         var dps = Mapear(Request(r => r with { RegimeApuracaoIbsCbsSn = 2 }));

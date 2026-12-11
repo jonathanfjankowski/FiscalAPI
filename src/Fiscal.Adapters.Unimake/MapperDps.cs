@@ -337,7 +337,7 @@ public static class MapperDps
         if (string.IsNullOrWhiteSpace(dto.CodigoIndicadorOperacao))
             throw new ErroNaoRecuperavelException("ibscbs.codigoIndicadorOperacao (cIndOp) é obrigatório.");
 
-        return new NACIONAL.IBSCBS
+        var ibscbs = new NACIONAL.IBSCBS
         {
             FinNFSe = (FinalidadeNFSeRTC)dto.Finalidade,
             IndFinal = dto.IndicadorFinal is { } indFinal ? (IndicadorFinalNFSeRTC)indFinal : IndicadorFinalNFSeRTC.Sim,
@@ -357,5 +357,37 @@ public static class MapperDps
                 },
             },
         };
+
+        if (dto.Imovel is { } imovel)
+        {
+            ibscbs.Imovel = new NACIONAL.Imovel
+            {
+                CMun = imovel.CMun ?? 0,
+                InscImobFisc = imovel.InscImobFisc ?? 0,
+                CCIB = imovel.CCIB,
+                End = imovel.End is { } end
+                    ? new NACIONAL.ImovelEnd
+                    {
+                        CEP = end.Cep,
+                        XLgr = end.Logradouro,
+                        Nro = end.Numero,
+                        XCpl = end.Complemento,
+                        XBairro = end.Bairro,
+                    }
+                    : null,
+                GLocacao = imovel.GLocacao is { } loc && !string.IsNullOrWhiteSpace(loc.DVencOrig)
+                    ? new NACIONAL.GLocacao
+                    {
+                        PCopropriedade = (double)(loc.PCopropriedade ?? 0),
+                        VTotOper = (double)(loc.VTotOper ?? 0),
+                        VDescIncondTot = loc.VDescIncondTot is { } desc ? (double)desc : null,
+                        VDescCondTot = loc.VDescCondTot is { } descCond ? (double)descCond : null,
+                        DVencOrig = DateTimeOffset.Parse(loc.DVencOrig),
+                    }
+                    : null,
+            };
+        }
+
+        return ibscbs;
     }
 }
